@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CareerCraft AI｜求職履歷自傳生成器</title>
+  <link rel="stylesheet" href="homepage.css">
+  <script src="homepage.js" defer></script>
+</head>
+<body>
+  <main id="login" class="login">
+    <section class="intro" aria-labelledby="intro-title">
+      <div class="brand"><b>C</b> CareerCraft AI</div>
+      <div class="intro-copy">
+        <p>為你的職涯，打造最好的開場</p>
+        <h1 id="intro-title">讓每一份經歷，<br>成為你的求職優勢。</h1>
+        <p>透過 AI 引導與專業履歷模板，打造屬於你的第一份理想履歷。</p>
+        <div id="login-illustration" class="illustration" aria-hidden="true"></div>
+      </div>
+      <small>嘉義大學資訊管理學系專案雛型</small>
+    </section>
+    <section class="sign-in" aria-label="帳號">
+      <form id="login-form" aria-labelledby="login-title">
+        <span class="note">[N01] 登入與驗證</span>
+        <h2 id="login-title" tabindex="-1">歡迎回來</h2>
+        <p>登入後繼續你的求職旅程。</p>
+        <label for="email">電子郵件 <small class="note">[N01-1]</small></label>
+        <input id="email" type="email" placeholder="demo@example.com" autocomplete="off" required>
+        <label for="password">密碼 <small class="note">[N01-2]</small></label>
+        <div class="password-field">
+          <input id="password" type="password" autocomplete="off" required>
+          <button class="password-toggle" type="button" data-password="password" aria-controls="password" aria-label="顯示登入密碼" aria-pressed="false">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.4"/><path class="password-eye-slash" d="m4 3 16 18"/></svg>
+          </button>
+        </div>
+        <p id="login-error" class="error" role="alert" hidden></p>
+        <div class="auth-switch recovery-link"><button id="forgot-password" type="button">忘記密碼？</button></div>
+        <p id="registration-success" role="status" hidden></p>
+        <button class="primary full" type="submit">登入 <small>[N01-3]</small></button>
+        <div class="divider">或</div>
+        <button class="full secondary" id="demo" type="button">使用展示帳號</button>
+        <p class="demo-help">展示帳號 demo@example.com ／ demo1234<br>展示流程請使用範例資料。</p>
+        <p class="auth-switch">還沒有帳號？ <button id="open-registration" type="button">立即註冊</button></p>
+      </form>
+      <form id="register-form" aria-labelledby="register-title" hidden>
+        <span class="note">[N01-4] 註冊</span>
+        <h2 id="register-title" tabindex="-1">建立你的帳號</h2>
+        <p>使用虛構資料建立本機展示帳號。</p>
+        <label for="register-name">姓名</label>
+        <input id="register-name" autocomplete="off" maxlength="60" required>
+        <label for="register-email">電子郵件</label>
+        <input id="register-email" type="email" autocomplete="off" maxlength="254" required>
+        <label for="register-password">密碼</label>
+        <div class="password-field">
+          <input id="register-password" type="password" autocomplete="new-password" minlength="8" maxlength="128" placeholder="至少 8 個字元，含英文字母和數字" required>
+          <button class="password-toggle" type="button" data-password="register-password" aria-controls="register-password" aria-label="顯示註冊密碼" aria-pressed="false">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.4"/><path class="password-eye-slash" d="m4 3 16 18"/></svg>
+          </button>
+        </div>
+        <label for="register-confirm">確認密碼</label>
+        <div class="password-field">
+          <input id="register-confirm" type="password" autocomplete="new-password" minlength="8" maxlength="128" required>
+          <button class="password-toggle" type="button" data-password="register-confirm" aria-controls="register-confirm" aria-label="顯示確認密碼" aria-pressed="false">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.4"/><path class="password-eye-slash" d="m4 3 16 18"/></svg>
+          </button>
+        </div>
+        <p id="register-error" class="error" role="alert" hidden></p>
+        <button class="primary full" type="submit">註冊</button>
+        <p class="auth-switch">已經有帳號？ <button id="back-to-login" type="button">返回登入</button></p>
+      </form>
+    </section>
+  </main>
+  <div id="workspace" class="workspace" hidden>
+    <aside class="sidebar">
+      <div class="brand"><b>C</b> CareerCraft AI</div>
+      <nav aria-label="工作空間">
+        <p class="sidebar-caption">你的職涯，從這裡開始</p>
+        <span class="active" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v10h-6v-6H9v6H3Z"/></svg>探索靈感</span>
+        <button type="button" data-module="AI 對談"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2c1.5 6 4 8.5 10 10-6 1.5-8.5 4-10 10-1.5-6-4-8.5-10-10 6-1.5 8.5-4 10-10Z"/></svg>AI 對談 <small class="sidebar-ai" aria-hidden="true">AI</small></button>
+        <button type="button" data-module="歷史紀錄"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4v5h5M3.4 9a9 9 0 1 1 .8 8M12 7v5l3 2"/></svg>歷史紀錄</button>
+        <button type="button" data-module="個人帳戶"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 21a8 8 0 0 1 16 0"/></svg>個人帳戶</button>
+      </nav>
+      <div class="sidebar-card">
+        <strong><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2c1.5 6 4 8.5 10 10-6 1.5-8.5 4-10 10-1.5-6-4-8.5-10-10 6-1.5 8.5-4 10-10Z"/></svg>讓下一步，更有方向</strong>
+        <p>把你的經歷，變成被看見的機會。</p>
+        <button type="button" class="secondary" data-module="AI 對談">開始打造履歷 <span aria-hidden="true">→</span></button>
+      </div>
+      <div class="account"><b id="account-initial" aria-hidden="true">展</b><span><strong id="account-name">展示學生</strong><br><small>本機體驗帳戶</small></span></div>
+    </aside>
+    <main class="content">
+      <header class="topbar">
+        <div class="breadcrumb">我的工作空間 <span>/</span> <strong>探索靈感</strong></div>
+        <div class="header-actions">
+          <details id="tokens" class="token-disclosure">
+            <summary class="token">
+              <svg class="token-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <path d="M13 2 4 14h7l-1 8 10-12h-7l1-8z" />
+              </svg>
+              <span>本月剩餘 <strong>73,540</strong></span>
+              <span class="token-chevron" aria-hidden="true"></span>
+            </summary>
+            <div class="token-panel">
+              <h2>Token 快速摘要 <small class="note">[N02-1]</small></h2>
+              <p>已使用 26,460 / 100,000</p>
+              <progress value="26460" max="100000" aria-label="本月 Token 使用量">26.46%</progress>
+              <p>Demo 資料 · 7 月 1 日重設</p>
+              <button id="token-full-usage" class="secondary full" type="button">查看完整用量</button>
+            </div>
+          </details>
+          <button id="logout" class="secondary" type="button">登出</button>
+        </div>
+      </header>
+      <div class="inner">
+        <section class="hero" aria-labelledby="home-title">
+          <div class="hero-copy">
+            <p class="hero-eyebrow">Your story, your next chapter</p>
+            <h1 id="home-title" tabindex="-1">每一段經歷，<br>都值得被<span>好好看見</span>。</h1>
+            <p>從一場對話開始，梳理你的真實故事，打造專屬履歷與自傳。</p>
+            <button type="button" class="primary" data-module="AI 對談"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2c1.5 6 4 8.5 10 10-6 1.5-8.5 4-10 10-1.5-6-4-8.5-10-10 6-1.5 8.5-4 10-10Z"/></svg>開始 AI 對談 <span aria-hidden="true">→</span></button>
+            <p class="hero-caption">不用從空白開始，讓我們一起找到你的亮點</p>
+          </div>
+          <div class="hero-art" aria-hidden="true">
+            <div class="hero-sheet hero-story">
+              <span class="sheet-avatar"></span><strong>CHEN, YU-AN</strong>
+              <b>關於我 · 我的故事</b><i></i><i></i><i></i><i></i><i></i><i></i>
+            </div>
+            <div class="hero-sheet hero-resume">
+              <span class="sheet-avatar"></span><strong>CHEN, YU-AN</strong>
+              <b>PROFILE</b><i></i><i></i><i></i>
+              <b>EXPERIENCE</b><i></i><i></i><i></i>
+              <b>EDUCATION</b><i></i>
+            </div>
+            <span class="hero-spark" aria-hidden="true">✦</span>
+            <span class="hero-art-note">✧ 你的故事，獨一無二</span>
+          </div>
+        </section>
+        <section class="gallery" aria-labelledby="gallery-title">
+          <h2 id="gallery-title">從他人的故事，找到靈感 <small class="note">[N02-2]</small></h2>
+          <p>瀏覽虛構範例，看看不同職涯方向的內容寫法。</p>
+          <div class="filters" role="group" aria-label="作品類型">
+            <button type="button" data-filter="all" aria-pressed="true">全部作品</button>
+            <button type="button" data-filter="履歷" aria-pressed="false">履歷</button>
+            <button type="button" data-filter="自傳" aria-pressed="false">自傳</button>
+            <button type="button" data-filter="favorites" aria-pressed="false">我的收藏</button>
+          </div>
+          <div class="category-filters" role="group" aria-label="職類">
+            <button type="button" data-category="all" aria-pressed="true">全部</button>
+            <button type="button" data-category="設計創意" aria-pressed="false">設計創意</button>
+            <button type="button" data-category="軟體科技" aria-pressed="false">軟體科技</button>
+            <button type="button" data-category="行銷企劃" aria-pressed="false">行銷企劃</button>
+            <button type="button" data-category="產品管理" aria-pressed="false">產品管理</button>
+            <button type="button" data-category="其他職類" aria-pressed="false">其他職類</button>
+          </div>
+          <div id="examples" class="examples"></div>
+          <p id="examples-empty" role="status" hidden>目前沒有符合此篩選條件的作品。</p>
+        </section>
+      </div>
+    </main>
+  </div>
+  <dialog id="reset-password" aria-labelledby="reset-title">
+    <h2 id="reset-title">重設密碼 <small class="note">[N01-5]</small></h2>
+    <p>輸入本機註冊時使用的電子郵件，並設定新密碼。此功能僅供本機雛型展示。</p>
+    <form id="reset-form">
+      <label for="reset-email">電子郵件</label>
+      <input id="reset-email" type="email" required>
+      <label for="reset-new-password">新密碼</label>
+      <div class="password-field">
+        <input id="reset-new-password" type="password" autocomplete="new-password" minlength="8" maxlength="128" placeholder="至少 8 個字元，含英文字母和數字" required>
+        <button class="password-toggle" type="button" data-password="reset-new-password" aria-controls="reset-new-password" aria-label="顯示新密碼" aria-pressed="false">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.4"/><path class="password-eye-slash" d="m4 3 16 18"/></svg>
+        </button>
+      </div>
+      <label for="reset-confirm-password">再次輸入新密碼</label>
+      <div class="password-field">
+        <input id="reset-confirm-password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required>
+        <button class="password-toggle" type="button" data-password="reset-confirm-password" aria-controls="reset-confirm-password" aria-label="顯示再次輸入的新密碼" aria-pressed="false">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.4"/><path class="password-eye-slash" d="m4 3 16 18"/></svg>
+        </button>
+      </div>
+      <p id="reset-error" class="error" role="alert" hidden></p>
+      <div class="reset-actions">
+        <button id="cancel-reset" class="secondary" type="button">返回登入</button>
+        <button class="primary" type="submit">重設密碼</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="details" aria-labelledby="detail-title">
+    <form method="dialog"><button type="submit" class="secondary close" aria-label="關閉">×</button></form>
+    <h2 id="detail-title"></h2>
+    <p id="detail-text"></p>
+  </dialog>
+</body>
+</html>
