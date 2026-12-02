@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>CareerCraft AI｜求職履歷自傳生成器</title>
   <link rel="stylesheet" href="homepage.css">
+  <link rel="stylesheet" href="chat.css">
+  <script src="chat.js" defer></script>
   <script src="homepage.js" defer></script>
 </head>
 <body>
@@ -75,7 +77,7 @@
       <div class="brand"><b>C</b> CareerCraft AI</div>
       <nav aria-label="工作空間">
         <p class="sidebar-caption">你的職涯，從這裡開始</p>
-        <span class="active" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v10h-6v-6H9v6H3Z"/></svg>探索靈感</span>
+        <button id="home-nav" type="button" class="active" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v10h-6v-6H9v6H3Z"/></svg>探索靈感</button>
         <button type="button" data-module="AI 對談"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2c1.5 6 4 8.5 10 10-6 1.5-8.5 4-10 10-1.5-6-4-8.5-10-10 6-1.5 8.5-4 10-10Z"/></svg>AI 對談 <small class="sidebar-ai" aria-hidden="true">AI</small></button>
         <button type="button" data-module="歷史紀錄"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4v5h5M3.4 9a9 9 0 1 1 .8 8M12 7v5l3 2"/></svg>歷史紀錄</button>
         <button type="button" data-module="個人帳戶"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 21a8 8 0 0 1 16 0"/></svg>個人帳戶</button>
@@ -155,6 +157,22 @@
           <p id="examples-empty" role="status" hidden>目前沒有符合此篩選條件的作品。</p>
         </section>
       </div>
+      <section hidden id="chat" aria-labelledby="chat-title">
+        <header class="chat-bar"><div><small>CareerCraft AI</small><h1 id="chat-title" tabindex="-1">AI 對談</h1></div><button class="secondary" id="chat-close">返回首頁</button></header>
+        <div class="chat-layout">
+          <section class="chat-main" aria-label="引導對談">
+            <div id="chat-log" role="log" aria-label="對話紀錄"></div>
+            <div class="chat-controls"><div id="chat-options"></div>
+              <label for="chat-input">試打回答</label><input id="chat-input" placeholder="僅供試打，請點上方選項繼續展示" autocomplete="off">
+            </div>
+          </section>
+          <aside class="chat-summary"><h3>資料蒐集進度</h3><progress id="chat-progress" max="100" value="0"></progress><p id="chat-stage"></p>
+            <h3>已整理資料</h3><dl id="chat-facts"></dl>
+            <button id="chat-save" class="secondary">儲存進度 <small>[N03-7]</small></button>
+            <button id="chat-resume" class="secondary">繼續上次對談</button><p id="chat-status" role="status"></p>
+          </aside>
+        </div>
+      </section>
     </main>
   </div>
   <dialog id="reset-password" aria-labelledby="reset-title">
