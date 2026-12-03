@@ -151,6 +151,7 @@ function renderChat() {
   chat.querySelector("#chat-progress").value = 100 * index / steps.length;
   chat.querySelector("#chat-save").disabled = !index;
   chat.querySelector("#chat-resume").hidden = !savedChat();
+  chatLog.append(choices);
   chatLog.scrollTop = chatLog.scrollHeight;
 }
 
