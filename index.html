@@ -162,14 +162,16 @@
         <div class="chat-layout">
           <section class="chat-main" aria-label="引導對談">
             <div id="chat-log" role="log" aria-label="對話紀錄"><div id="chat-options" role="group" aria-label="對話選項"></div></div>
-            <div class="chat-controls">
-              <label for="chat-input">試打回答</label><input id="chat-input" placeholder="僅供試打，請點上方選項繼續展示" autocomplete="off">
-            </div>
+            <form class="chat-controls" id="chat-compose">
+              <label for="chat-input">你的回答</label>
+              <textarea id="chat-input" rows="2" required placeholder="輸入或貼上你的回答"></textarea>
+              <button class="primary" type="submit">送出回答</button>
+            </form>
           </section>
           <aside class="chat-summary"><h3>資料蒐集進度</h3><progress id="chat-progress" max="100" value="0"></progress><p id="chat-stage"></p>
             <h3>已整理資料</h3><dl id="chat-facts"></dl>
             <button id="chat-save" class="secondary">儲存進度 <small>[N03-7]</small></button>
-            <button id="chat-resume" class="secondary">繼續上次對談</button><p id="chat-status" role="status"></p>
+            <button id="chat-resume" class="secondary">繼續上次對談 <small>[N03-7]</small></button><p id="chat-status" role="status"></p>
           </aside>
         </div>
       </section>

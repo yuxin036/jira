@@ -21,3 +21,5 @@
   .chat-main { height: max(390px, 58svh); }
 
 }
+#chat-input { display: block; width: 100%; resize: vertical; font: inherit; padding: 10px; border: 1px solid var(--border); border-radius: 8px; }
+#chat-compose button { margin-top: 8px; }
