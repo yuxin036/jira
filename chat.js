@@ -6,8 +6,47 @@ let draftKey;
 let currentUser;
 let answers = [];
 
+const compose = chat.querySelector("#chat-compose");
+const input = chat.querySelector("#chat-input");
+const selectionSteps = new Set(["purpose", "document", "format", "advice", "review", "confirm", "template"]);
+
+function contributionText(data) {
+  const original = data.contribution || data.background || "";
+  const sample = experienceSample(data);
+  return original === sample.detail ? sample.polished : original.replace(/^我(?=負責|使用|用|整理|製作)/, "");
+}
+
+function needsFollowUp(data) {
+  const answer = data.background || "";
+  return answer.length < 16 || !/負責|整理|設計|完成|分析了|交付|建立|製作|訪談|撰寫|實作/.test(answer);
+}
+
+let currentOptions = null;
+
+function sendAnswer(value) {
+  if (!value.trim()) return;
+  if (currentOptions && !currentOptions.includes(value.trim())) {
+    input.setCustomValidity("請輸入其中一個選項：" + currentOptions.join("、"));
+    input.reportValidity();
+    return;
+  }
+  input.setCustomValidity("");
+  answers.push(value.trim());
+  input.value = "";
+  statusLine.textContent = "";
+  renderChat();
+  if (!compose.hidden) input.focus();
+  else choices.querySelector("button")?.focus();
+}
+
+input.oninput = () => input.setCustomValidity("");
+compose.onsubmit = event => {
+  event.preventDefault();
+  sendAnswer(input.value);
+};
+
 function experienceSample(data) {
-  if (data.target === "系統分析師") return {
+  if (/系統分析/.test(data.target)) return {
     question: "你有把使用者需求轉成系統規格的經驗嗎？",
     brief: "我做過選課系統專題。",
     detail: "我訪談同學的選課需求，整理出需求規格表。",
@@ -41,10 +80,10 @@ function chatSteps(data) {
   if (study && bio) steps.push(["format", 8, "校系有指定自傳格式或必寫內容嗎？", ["指定申請動機、專題經驗與讀書計畫", "未指定格式"], "校系要求"]);
   const sample = experienceSample(data);
   steps.push(["background", 4, sample.question, [sample.brief, sample.detail], "經歷"]);
-  if (data.background !== sample.detail) {
+  if (needsFollowUp(data)) {
     steps.push(["contribution", 5, sample.followUp, [sample.detail], "個人貢獻"]);
   }
-  steps.push(["advice", 6, "建議先交代工作，再寫交付成果：「" + sample.polished + "」", ["採用建議", "保留原文"]]);
+  steps.push(["advice", 6, "建議先交代工作，再寫交付成果：「" + contributionText(data) + "」", ["採用建議", "保留原文"]]);
   if (study && bio) {
     steps.push(["motive", 4, "這段專題經歷如何影響你的申請動機？", ["我想深入研究資料品質如何影響分析結果。"], "申請動機"]);
     if (data.format === "未指定格式") {
@@ -59,7 +98,7 @@ function chatSteps(data) {
   }
   steps.push(["review", 9, "請核對已整理資料。你可以修正個人貢獻，再確認內容。", ["確認資料", "修改個人貢獻"]]);
   if (data.review === "修改個人貢獻") steps.push(
-    ["revision", 9, "請選擇修正後的內容。", [sample.revision]],
+    ["revision", 9, "請貼上修正後的個人貢獻。", [sample.revision]],
     ["confirm", 9, "摘要已更新，請再次確認。", ["確認修正資料"]]
   );
   if (study && bio) steps.push(["template", 10, "請選擇升學自傳模板。", ["分段敘事", "條列重點"], "自傳模板"]);
@@ -87,26 +126,27 @@ function renderChat() {
   const facts = new Map();
   chatLog.replaceChildren();
   choices.replaceChildren();
+  currentOptions = null;
+  input.setCustomValidity("");
   let index = 0;
   let steps = chatSteps(data);
   while (index < steps.length) {
     const [key, number, question, options, field] = steps[index];
     bubble("CareerCraft AI  [N03-" + number + "]", question);
     const answer = answers[index];
-    if (!options.includes(answer)) {
+    const selection = selectionSteps.has(key);
+    if (typeof answer !== "string" || !answer.trim() || (selection && !options.includes(answer))) {
       answers.length = index;
-      for (const option of options) {
-        const button = document.createElement("button");
-        button.className = "secondary";
-        button.textContent = option;
-        button.onclick = () => {
-          answers.push(option);
-          chat.querySelector("#chat-input").value = "";
-          statusLine.textContent = "";
-          renderChat();
-          choices.querySelector("button")?.focus();
-        };
-        choices.append(button);
+      currentOptions = selection ? options : null;
+      input.placeholder = selection ? "輸入選項，例如「" + options[0] + "」" : "輸入或貼上你的回答";
+      if (selection) {
+        for (const option of options) {
+          const button = document.createElement("button");
+          button.className = "secondary";
+          button.textContent = option;
+          button.onclick = () => sendAnswer(option);
+          choices.append(button);
+        }
       }
       break;
     }
@@ -114,16 +154,18 @@ function renderChat() {
     data[key] = answer;
     if (field) facts.set(field, answer);
     const sample = experienceSample(data);
-    if (key === "background" && answer === sample.detail) facts.set("個人貢獻", answer);
-    if (key === "advice" && answer === "採用建議") facts.set("個人貢獻", sample.polished);
+    if (key === "background" && !needsFollowUp(data)) facts.set("個人貢獻", answer);
+    if (key === "advice" && answer === "採用建議") facts.set("個人貢獻", contributionText(data));
     if (key === "revision") {
-      facts.set("經歷", sample.brief);
-      facts.set("個人貢獻", sample.corrected);
+      if (data.background === sample.detail) facts.set("經歷", sample.brief);
+      else if (!needsFollowUp(data)) facts.delete("經歷");
+      facts.set("個人貢獻", answer === sample.revision ? sample.corrected : answer);
     }
     steps = chatSteps(data);
     index++;
   }
   const done = index === steps.length;
+  compose.hidden = done;
   if (done) {
     if (data.template) {
       const sections = [["申請動機", data.motive], ["專題經驗", facts.get("個人貢獻")],
