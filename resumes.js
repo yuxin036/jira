@@ -13,10 +13,14 @@ let resumeDatabase;
 function openResumeDatabase() {
   if (!resumeDatabase) {
     resumeDatabase = new Promise((resolve, reject) => {
-      const request = indexedDB.open("careerCraft.resumes", 1);
-      request.onupgradeneeded = () => {
-        const records = request.result.createObjectStore("documents", { keyPath: ["account", "id"] });
-        records.createIndex("account", "account");
+      const request = indexedDB.open("careerCraft.resumes", 2);
+      request.onupgradeneeded = event => {
+        const database = request.result;
+        if (event.oldVersion < 1) {
+          const records = database.createObjectStore("documents", { keyPath: ["account", "id"] });
+          records.createIndex("account", "account");
+        }
+        if (event.oldVersion < 2) database.createObjectStore("settings");
       };
       request.onsuccess = () => {
         const connection = request.result;
@@ -66,6 +70,70 @@ async function changeResume(account, id, revision, replacement) {
     transaction.onabort = () => reject(new Error(conflict
       ? "這份文件已在其他視窗更新，請關閉後重新開啟。"
       : "無法寫入文件，請確認瀏覽器的可用儲存空間。"));
+  });
+}
+
+const demoResumes = [
+  {
+    id: "demo-frontend", title: "陳以安｜前端工程師履歷（範例）",
+    type: "履歷", style: "科技現代", category: "軟體科技", state: "complete",
+    sections: [
+      { label: "職涯摘要", text: "資管系應屆畢業生，熟悉 HTML、CSS 與 JavaScript，喜歡把複雜的操作流程整理成清楚易用的介面。" },
+      { label: "專案經驗", text: "校園活動查詢平台\n負責響應式活動列表、關鍵字搜尋與活動分類。邀請 8 位同學試用後，根據回饋改善手機版篩選流程。" },
+      { label: "技術能力", text: "HTML、CSS、JavaScript、Git、Figma" },
+      { label: "學歷", text: "晨光大學｜資訊管理學系" },
+    ],
+  },
+  {
+    id: "demo-marketing", title: "林予晴｜行銷企劃履歷（草稿範例）",
+    type: "履歷", style: "簡約商務", category: "行銷企劃", state: "draft",
+    sections: [
+      { label: "個人簡介", text: "曾擔任校園市集宣傳組組長，對社群內容規劃與活動成效分析有興趣。" },
+      { label: "專案經歷", text: "為校園市集安排兩週宣傳排程，與設計組合作製作活動貼文，並整理報名來源供下一屆參考。" },
+      { label: "技能", text: "社群內容企劃、試算表資料整理、簡報製作" },
+      { label: "求職目標", text: "" },
+    ],
+  },
+  {
+    id: "demo-story", title: "許書言｜產品助理求職自傳（草稿範例）",
+    type: "自傳", style: "創意設計", category: "產品管理", state: "draft",
+    sections: [
+      { label: "自我介紹", text: "我喜歡透過訪談找出流程中的問題，再與團隊一起規劃驗證方式。" },
+      { label: "相關經驗", text: "在校內借用系統專題負責整理使用情境，將訪談結果轉成操作流程和優先順序，讓團隊能先完成預約與取消功能。" },
+      { label: "申請動機", text: "" },
+    ],
+  },
+];
+
+async function initializeDemoResumes(account) {
+  const connection = await openResumeDatabase();
+  return new Promise((resolve, reject) => {
+    const transaction = connection.transaction(["documents", "settings"], "readwrite");
+    const settings = transaction.objectStore("settings");
+    const documents = transaction.objectStore("documents");
+    const key = "demo-resumes:" + account;
+    const marker = settings.get(key);
+    let failure;
+    marker.onsuccess = () => {
+      if (marker.result) return;
+      try {
+        const now = new Date().toISOString();
+        for (const sample of demoResumes) {
+          const revision = crypto.randomUUID();
+          const record = { ...sample, account, revision, createdAt: now, updatedAt: now };
+          if (record.state === "complete") {
+            record.archive = { revision, pdf: resumePdf(record), docx: resumeWord(record) };
+          }
+          documents.add(record);
+        }
+        settings.add(true, key);
+      } catch (error) {
+        failure = error;
+        transaction.abort();
+      }
+    };
+    transaction.oncomplete = () => resolve();
+    transaction.onabort = () => reject(failure ?? transaction.error);
   });
 }
 
@@ -314,6 +382,7 @@ function setResumeView(view, resetFilters = false) {
 
 async function refreshResumeHistory() {
   const owner = resumeOwner;
+  if (owner === demoAccount.email) await initializeDemoResumes(owner);
   const records = await resumeApi.history(owner);
   if (owner !== resumeOwner || owner !== activeAccount.email) return;
   resumeRecords = records;
