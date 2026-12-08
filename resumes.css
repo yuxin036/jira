@@ -1,7 +1,7 @@
-#resumes { --document-accent: var(--purple-ink); }
-#resumes[data-style="科技現代"], #resumes [data-style="科技現代"] { --document-accent: #245577; }
-#resumes[data-style="簡約商務"], #resumes [data-style="簡約商務"] { --document-accent: #344152; }
-#resumes[data-style="創意設計"], #resumes [data-style="創意設計"] { --document-accent: #75528c; }
+#resumes { --document-accent: var(--accent-ink); }
+#resumes[data-style="科技現代"], #resumes [data-style="科技現代"] { --document-accent: #326447; }
+#resumes[data-style="簡約商務"], #resumes [data-style="簡約商務"] { --document-accent: #345344; }
+#resumes[data-style="創意設計"], #resumes [data-style="創意設計"] { --document-accent: #4c642e; }
 .resumes-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
 .resumes-heading h1, .resumes-heading h2 { margin: 0; }
 .resumes-heading p { margin: 6px 0 0; color: var(--muted); }
@@ -21,7 +21,7 @@
   font-weight: normal;
 }
 #resume-dialog textarea { resize: vertical; }
-#resume-status { color: var(--purple-ink); }
+#resume-status { color: var(--accent-ink); }
 #resume-status:empty, .resume-error:empty { display: none; }
 .resume-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 14px; }
 .resume-card, .resume-empty {
@@ -40,7 +40,7 @@
 .resume-dates dd { margin: 0; color: var(--muted); }
 .resume-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .resume-card .resume-actions { margin-top: auto; }
-.resume-card button[aria-pressed="true"] { color: var(--purple-ink); background: var(--lavender); }
+.resume-card button[aria-pressed="true"] { color: var(--accent-ink); background: var(--accent-soft); }
 #resume-dialog { width: min(680px, calc(100% - 24px)); max-height: 85vh; overflow: auto; }
 #resume-dialog form { display: grid; gap: 14px; }
 #resume-dialog form p, #resume-dialog blockquote { margin: 0; overflow-wrap: anywhere; }
@@ -66,7 +66,7 @@
   align-content: center;
   gap: 6px;
   padding: 10px;
-  background: #30274550;
+  background: #183c2650;
 }
 .resume-quick-actions button { min-height: 38px; padding: 5px 3px; font-size: .875rem; }
 .resume-card-info { padding: 14px 16px 16px; }
