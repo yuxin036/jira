@@ -146,11 +146,19 @@ function resumeElement(tag, text) {
   return element;
 }
 
-function resumeButton(text, action, className = "secondary") {
+function addResumeNumber(element, number) {
+  const marker = resumeElement("small", "[N04-" + number + "]");
+  marker.className = "note resume-number";
+  marker.setAttribute("aria-hidden", "true");
+  element.append(marker);
+}
+
+function resumeButton(text, action, className = "secondary", number) {
   const button = resumeElement("button", text);
   button.className = className;
   button.type = "button";
   button.onclick = action;
+  if (number) addResumeNumber(button, number);
   return button;
 }
 
@@ -233,13 +241,13 @@ function resumeCard(item) {
       dates.append(resumeElement("dt", label), valueCell);
     }
     const actions = resumeGroup(
-      resumeButton("預覽", () => showResumePreview(item)),
-      resumeButton(item.state === "draft" ? "繼續編輯" : "編輯", () => editResume(item)),
-      resumeButton("複製", () => duplicateResume(item)),
-      resumeButton("刪除", () => deleteResume(item))
+      resumeButton("預覽", () => showResumePreview(item), "secondary", 5),
+      resumeButton(item.state === "draft" ? "繼續編輯" : "編輯", () => editResume(item), "secondary", 6),
+      resumeButton("複製", () => duplicateResume(item), "secondary", 7),
+      resumeButton("刪除", () => deleteResume(item), "secondary", 8)
     );
     if (item.state === "complete") {
-      actions.append(resumeButton("下載 PDF", () => downloadResume(item, "pdf")),
+      actions.append(resumeButton("下載 PDF", () => downloadResume(item, "pdf"), "secondary", 9),
         resumeButton("下載 Word", () => downloadResume(item, "docx")));
     }
     card.append(dates, actions);
@@ -320,8 +328,10 @@ function openResumesWithSections(sections) {
   openResumes(sections);
 }
 
-function resumeModal(title, content) {
-  document.querySelector("#resume-dialog-title").textContent = title;
+function resumeModal(title, content, number) {
+  const heading = document.querySelector("#resume-dialog-title");
+  heading.textContent = title;
+  addResumeNumber(heading, number);
   resumeDialogBody.replaceChildren(content);
   if (!resumeDialog.open) resumeDialog.showModal();
   else content.querySelector("input, button")?.focus();
@@ -391,7 +401,7 @@ function confirmResumeTemplate(item) {
     resumeElement("p", "文件段落：" + [...template.labels, ...imported.map(section => section.label)].join("、")),
     resumeField("文件名稱", title));
   form.append(resumeGroup(resumeSubmit("確認模板並生成草稿")));
-  resumeModal(isSample ? item.title : "確認模板", form);
+  resumeModal(isSample ? item.title : "確認模板", form, 4);
 }
 
 function resumePreviewContent(record) {
@@ -409,7 +419,7 @@ function resumePreviewContent(record) {
 function showResumePreview(record) {
   const layout = resumeElement("div");
   layout.append(resumePreviewContent(record), resumeGroup(resumeButton("編輯文件", () => editResume(record))));
-  resumeModal("文件預覽", layout);
+  resumeModal("文件預覽", layout, 5);
 }
 
 function editResume(record) {
@@ -450,7 +460,7 @@ function editResume(record) {
     ? [resumeSubmit("儲存更新並重新匯出", "complete")]
     : [resumeSubmit("儲存草稿", "draft", "secondary"), resumeSubmit("完成並產生檔案", "complete")];
   form.append(resumeGroup(previewButton, ...saveButtons), preview);
-  resumeModal("編輯文件", form);
+  resumeModal("編輯文件", form, 6);
 }
 
 function duplicateResume(record) {
@@ -468,7 +478,7 @@ function duplicateResume(record) {
   });
   form.prepend(resumeField("新版本名稱", title));
   form.append(resumeGroup(resumeSubmit("複製為新草稿")));
-  resumeModal("複製文件", form);
+  resumeModal("複製文件", form, 7);
 }
 
 function deleteResume(record) {
@@ -482,7 +492,7 @@ function deleteResume(record) {
   });
   form.prepend(resumeElement("p", "確定刪除「" + record.title + "」及其下載檔案？"));
   form.append(resumeGroup(resumeButton("取消", () => resumeDialog.close()), resumeSubmit("確認刪除", "", "resume-danger")));
-  resumeModal("刪除文件", form);
+  resumeModal("刪除文件", form, 8);
 }
 
 async function downloadResume(record, format) {

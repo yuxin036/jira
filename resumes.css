@@ -52,3 +52,4 @@
 .resume-preview p { white-space: pre-wrap; }
 .resume-error { color: #9d2336; }
 .resume-danger { background: #9d2336; color: #fff; }
+.resume-number { margin-inline-start: 4px; font-weight: 600; vertical-align: middle; }
