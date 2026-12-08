@@ -7,7 +7,7 @@ const resumeTemplates = [
 ];
 
 const resumeStyles = [...new Set(resumeTemplates.map(item => item.style))];
-const resumeCategories = [...new Set(resumeTemplates.map(item => item.category))];
+const resumeCategories = ["設計創意", "軟體科技", "行銷企劃", "產品管理", "其他職類"];
 let resumeDatabase;
 
 function openResumeDatabase() {
@@ -266,7 +266,15 @@ function resumeCard(item) {
   return card;
 }
 
+function setResumeFilter(group, value) {
+  for (const button of group.querySelectorAll("button")) {
+    button.setAttribute("aria-pressed", String(button.dataset.value === value));
+  }
+}
+
 function renderResumes() {
+  const type = resumeType.querySelector('[aria-pressed="true"]').dataset.value;
+  const category = resumeCategory.querySelector('[aria-pressed="true"]').dataset.value;
   const searching = resumeSearch.value.trim().toLowerCase();
   const catalog = [...resumeTemplates, ...resumeSampleCards()];
   const templateFavorites = localTemplateFavorites();
@@ -275,9 +283,9 @@ function renderResumes() {
   );
   const filtered = items.filter(item =>
     [item.title, item.role, item.category].join(" ").toLowerCase().includes(searching) &&
-    (!resumeType.value || item.type === resumeType.value) &&
+    (!type || item.type === type) &&
     (!resumeStyle.value || item.style === resumeStyle.value) &&
-    (!resumeCategory.value || item.category === resumeCategory.value) &&
+    (!category || item.category === category) &&
     (resumeView !== "history" || !resumeState.value || item.state === resumeState.value)
   );
   resumeList.replaceChildren(...filtered.map(resumeCard));
@@ -297,7 +305,9 @@ function setResumeView(view, resetFilters = false) {
   for (const tab of resumeTabs) tab.setAttribute("aria-pressed", String(tab.dataset.resumeView === view));
   document.querySelector("#resume-state-label").hidden = view !== "history";
   if (resetFilters) {
-    for (const field of [resumeSearch, resumeType, resumeStyle, resumeCategory, resumeState]) field.value = "";
+    for (const field of [resumeSearch, resumeStyle, resumeState]) field.value = "";
+    setResumeFilter(resumeType, "");
+    setResumeFilter(resumeCategory, "");
   }
   renderResumes();
 }
@@ -513,9 +523,23 @@ async function downloadResume(record, format) {
 }
 
 for (const value of resumeStyles) resumeStyle.add(new Option(value));
-for (const value of resumeCategories) resumeCategory.add(new Option(value));
+for (const value of resumeCategories) {
+  const button = resumeElement("button", value);
+  button.type = "button";
+  button.dataset.value = value;
+  button.setAttribute("aria-pressed", "false");
+  resumeCategory.append(button);
+}
+for (const group of [resumeType, resumeCategory]) {
+  for (const button of group.querySelectorAll("button")) {
+    button.onclick = () => {
+      setResumeFilter(group, button.dataset.value);
+      renderResumes();
+    };
+  }
+}
 for (const tab of resumeTabs) tab.onclick = () => setResumeView(tab.dataset.resumeView);
-for (const field of [resumeType, resumeStyle, resumeCategory, resumeState]) field.onchange = renderResumes;
+for (const field of [resumeStyle, resumeState]) field.onchange = renderResumes;
 resumeSearch.oninput = renderResumes;
 document.querySelector("#resumes-new").onclick = () => {
   setResumeView("templates", true);
