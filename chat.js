@@ -74,7 +74,7 @@ function chatSteps(data) {
   const targetLabel = study ? "申請校系" : "目標職缺";
   const steps = [
     ["purpose", 1, "這次想為什麼用途準備文件？", ["求職", "升學"], "用途"],
-    ["document", 2, "你想準備哪一種文件？", ["製作履歷", "撰寫自傳"], "文件"],
+    ["document", 2, study ? "請確認要準備升學自傳。" : "請確認要準備求職履歷。", [study ? "撰寫自傳" : "製作履歷"], "文件"],
     ["target", 3, study ? "你想申請哪個系所？" : "你想應徵什麼職缺？", study ? ["資訊管理研究所"] : ["系統分析師", "資料分析師"], targetLabel]
   ];
   if (study && bio) steps.push(["format", 8, "校系有指定自傳格式或必寫內容嗎？", ["指定申請動機、專題經驗與讀書計畫", "未指定格式"], "校系要求"]);
@@ -91,10 +91,6 @@ function chatSteps(data) {
     } else {
       steps.push(["plan", 4, "指定的讀書計畫段落中，你想如何延伸專題？", ["我計畫先修資料管理課程，再比較不同資料清理方法。"], "讀書計畫"]);
     }
-  } else if (bio) {
-    steps.push(["motivation", 4, "求職自傳要交代應徵動機。這份工作哪一點吸引你？", [sample.motivation], "應徵動機"]);
-  } else if (study) {
-    steps.push(["course", 4, "升學履歷裡，你想列出哪門相關課程？", ["資料庫管理與應用"], "相關修課"]);
   }
   steps.push(["review", 9, "請核對已整理資料。你可以修正個人貢獻，再確認內容。", ["確認資料", "修改個人貢獻"]]);
   if (data.review === "修改個人貢獻") steps.push(
