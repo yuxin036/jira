@@ -132,7 +132,7 @@ function renderChat() {
   let steps = chatSteps(data);
   while (index < steps.length) {
     const [key, number, question, options, field] = steps[index];
-    bubble("CareerCraft AI  [N03-" + number + "]", question);
+    bubble("草履蟲  [N03-" + number + "]", question);
     const answer = answers[index];
     const selection = selectionSteps.has(key);
     if (typeof answer !== "string" || !answer.trim() || (selection && !options.includes(answer))) {
@@ -173,7 +173,7 @@ function renderChat() {
       const bullet = data.template === "條列重點";
       const preview = sections.map(([label, value]) => bullet ? "• " + label + "｜" + value : label + "\n" + value);
       bubble(data.target + " · " + data.template + "自傳預覽  [N03-10]", preview.join(bullet ? "\n" : "\n\n"));
-    } else bubble("CareerCraft AI", "資料已確認，可交給後續文件製作模組。");
+    } else bubble("草履蟲", "資料已確認，可交給後續文件製作模組。");
     const makeDocument = document.createElement("button");
     makeDocument.className = "secondary";
     makeDocument.textContent = "帶入我的履歷";
