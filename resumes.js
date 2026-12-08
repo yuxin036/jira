@@ -319,7 +319,9 @@ function resumeCard(item) {
     cover.append(thumbnail, quickActions);
     const info = resumeElement("div");
     info.className = "resume-card-info";
-    info.append(meta, card.querySelector("h2"), resumeElement("p", item.state === "draft" ? "草稿" : "已完成"));
+    const heading = card.querySelector("h2");
+    heading.title = item.title;
+    info.append(meta, heading, resumeElement("p", item.state === "draft" ? "草稿" : "已完成"));
     card.append(cover, info);
     const dates = resumeElement("dl");
     dates.className = "resume-dates";
@@ -330,15 +332,15 @@ function resumeCard(item) {
       valueCell.append(time);
       dates.append(resumeElement("dt", label), valueCell);
     }
-    const actions = resumeGroup(
+    quickActions.append(
       resumeButton("預覽", () => showResumePreview(item), "secondary", 5),
       resumeButton("複製", () => duplicateResume(item), "secondary", 7),
       resumeButton("刪除", () => deleteResume(item), "secondary", 8)
     );
     if (item.state === "complete") {
-      actions.append(resumeButton("下載 Word", () => downloadResume(item, "docx")));
+      quickActions.append(resumeButton("下載 Word", () => downloadResume(item, "docx")));
     }
-    info.append(dates, actions);
+    info.append(dates);
     return card;
   }
   const isSample = item.source === "sample";
@@ -390,6 +392,7 @@ function renderResumes() {
 
 function setResumeView(view, resetFilters = false) {
   resumeView = view;
+  resumeList.classList.toggle("resume-history-list", view === "history");
   for (const tab of resumeTabs) tab.setAttribute("aria-pressed", String(tab.dataset.resumeView === view));
   document.querySelector("#resume-state-label").hidden = view !== "history";
   if (resetFilters) {
