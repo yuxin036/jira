@@ -80,6 +80,10 @@ function readFavorites() {
 
 let favorites = readFavorites();
 
+function saveSampleFavorites() {
+  localStorage.setItem(favoritesKey, JSON.stringify([...favorites]));
+}
+
 function updateEmptyState() {
   emptyState.hidden = examples.childElementCount > 0;
   emptyState.textContent = selectedType === "favorites" && favorites.size === 0
@@ -120,7 +124,7 @@ function renderExamples() {
       if (favorites.has(sample.id)) favorites.delete(sample.id);
       else favorites.add(sample.id);
       try {
-        localStorage.setItem(favoritesKey, JSON.stringify([...favorites]));
+        saveSampleFavorites();
       } catch {
         // Keep the selection available for the current page.
       }
@@ -142,7 +146,7 @@ function renderExamples() {
 function setScreen(signedIn, moveFocus = false) {
   login.hidden = signedIn;
   workspace.hidden = !signedIn;
-  showWorkspacePage(false);
+  showWorkspacePage();
   if (moveFocus) {
     window.scrollTo(0, 0);
     document.querySelector(signedIn ? "#home-title" : "#login-title").focus();
@@ -350,9 +354,7 @@ document.querySelector("#token-full-usage").addEventListener("click", () => {
   tokenSummary.focus();
   showDetails("Token 用量與額度", "本月累計 26,460 / 100,000 Tokens\n輸入 18,240 · 輸出 8,220\n剩餘額度 73,540 Tokens\n\n以上為示範資料。");
 });
-const moduleCopy = {
-  "歷史紀錄": "展示帳戶目前沒有履歷或自傳紀錄。",
-};
+document.querySelector("#resumes-nav").onclick = () => openResumes();
 for (const button of document.querySelectorAll("[data-module]")) {
   button.addEventListener("click", () => {
     const module = button.dataset.module;
@@ -360,9 +362,7 @@ for (const button of document.querySelectorAll("[data-module]")) {
       openChat(activeAccount.email);
       return;
     }
-    const text = module === "個人帳戶"
-      ? activeAccount.name + "\n" + activeAccount.email + "\n本機體驗帳戶"
-      : moduleCopy[module];
+    const text = activeAccount.name + "\n" + activeAccount.email + "\n本機體驗帳戶";
     showDetails(module, text);
   });
 }

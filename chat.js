@@ -174,6 +174,13 @@ function renderChat() {
       const preview = sections.map(([label, value]) => bullet ? "• " + label + "｜" + value : label + "\n" + value);
       bubble(data.target + " · " + data.template + "自傳預覽  [N03-10]", preview.join(bullet ? "\n" : "\n\n"));
     } else bubble("CareerCraft AI", "資料已確認，可交給後續文件製作模組。");
+    const makeDocument = document.createElement("button");
+    makeDocument.className = "secondary";
+    makeDocument.textContent = "帶入我的履歷";
+    makeDocument.onclick = () => openResumesWithSections(
+      [...facts].map(([label, text]) => ({ label, text }))
+    );
+    choices.append(makeDocument);
     const restart = document.createElement("button");
     restart.className = "primary";
     restart.textContent = "建立新對話";
@@ -203,26 +210,29 @@ function openChat(emailAddress) {
   draftKey = "careerCraft.chat.draft:" + currentUser;
   statusLine.textContent = "";
   chat.querySelector("#chat-input").value = "";
-  showWorkspacePage(true);
+  showWorkspacePage("chat");
   document.querySelector("#chat-title").focus();
   renderChat();
 }
-function showWorkspacePage(inChat) {
-  chat.hidden = !inChat;
-  document.querySelector(".content > .inner").hidden = inChat;
+function showWorkspacePage(page = "home") {
+  chat.hidden = page !== "chat";
+  document.querySelector("#resumes").hidden = page !== "resumes";
+  document.querySelector(".content > .inner").hidden = page !== "home";
   const homeNav = document.querySelector("#home-nav");
   const chatNav = document.querySelector('nav [data-module="AI 對談"]');
-  for (const item of [homeNav, chatNav]) {
-    const selected = item === (inChat ? chatNav : homeNav);
+  const resumesNav = document.querySelector("#resumes-nav");
+  const activeNav = { home: homeNav, chat: chatNav, resumes: resumesNav }[page];
+  for (const item of [homeNav, chatNav, resumesNav]) {
+    const selected = item === activeNav;
     item.classList.toggle("active", selected);
     if (selected) item.setAttribute("aria-current", "page");
     else item.removeAttribute("aria-current");
   }
-  document.querySelector(".breadcrumb strong").textContent = inChat ? "AI 對談" : "探索靈感";
+  document.querySelector(".breadcrumb strong").textContent = { home: "探索靈感", chat: "AI 對談", resumes: "我的履歷" }[page];
 }
 
 function returnHome() {
-  showWorkspacePage(false);
+  showWorkspacePage();
   document.querySelector("#home-title").focus();
 }
 chat.querySelector("#chat-close").onclick = returnHome;

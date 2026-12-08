@@ -1,0 +1,529 @@
+const resumeTemplates = [
+  { id: "business", title: "簡約商務履歷", type: "履歷", style: "簡約商務", category: "產品管理", labels: ["個人簡介", "工作與專案經歷", "技能", "學歷"] },
+  { id: "tech", title: "科技現代履歷", type: "履歷", style: "科技現代", category: "軟體科技", labels: ["職涯摘要", "專案經驗", "技術能力", "學歷"] },
+  { id: "creative", title: "創意設計履歷", type: "履歷", style: "創意設計", category: "設計創意", labels: ["關於我", "作品與設計經驗", "工具與技能", "學歷"] },
+  { id: "story", title: "簡約商務自傳", type: "自傳", style: "簡約商務", category: "其他職類", labels: ["自我介紹", "申請動機", "相關經驗", "職涯目標"] },
+  { id: "marketing", title: "創意設計自傳", type: "自傳", style: "創意設計", category: "行銷企劃", labels: ["個人背景", "企劃經驗", "申請動機", "未來展望"] },
+];
+
+const resumeStyles = [...new Set(resumeTemplates.map(item => item.style))];
+const resumeCategories = [...new Set(resumeTemplates.map(item => item.category))];
+let resumeDatabase;
+
+function openResumeDatabase() {
+  if (!resumeDatabase) {
+    resumeDatabase = new Promise((resolve, reject) => {
+      const request = indexedDB.open("careerCraft.resumes", 1);
+      request.onupgradeneeded = () => {
+        const records = request.result.createObjectStore("documents", { keyPath: ["account", "id"] });
+        records.createIndex("account", "account");
+      };
+      request.onsuccess = () => {
+        const connection = request.result;
+        connection.onversionchange = () => {
+          connection.close();
+          resumeDatabase = undefined;
+        };
+        resolve(connection);
+      };
+      request.onerror = () => reject(request.error);
+    }).catch(error => {
+      resumeDatabase = undefined;
+      throw error;
+    });
+  }
+  return resumeDatabase;
+}
+
+async function resumeTransaction(mode, operation) {
+  const connection = await openResumeDatabase();
+  return new Promise((resolve, reject) => {
+    const transaction = connection.transaction("documents", mode);
+    const outcome = operation(transaction.objectStore("documents"));
+    transaction.oncomplete = () => resolve(outcome.result);
+    transaction.onabort = () => reject(outcome.error ?? transaction.error ?? new Error("儲存作業未完成。"));
+  });
+}
+
+async function changeResume(account, id, revision, replacement) {
+  const connection = await openResumeDatabase();
+  return new Promise((resolve, reject) => {
+    const transaction = connection.transaction("documents", "readwrite");
+    const records = transaction.objectStore("documents");
+    const lookup = records.get([account, id]);
+    let conflict = false;
+    lookup.onsuccess = () => {
+      if (lookup.result?.revision !== revision) {
+        conflict = true;
+        transaction.abort();
+      } else if (replacement) {
+        records.put(replacement);
+      } else {
+        records.delete([account, id]);
+      }
+    };
+    transaction.oncomplete = resolve;
+    transaction.onabort = () => reject(new Error(conflict
+      ? "這份文件已在其他視窗更新，請關閉後重新開啟。"
+      : "無法寫入文件，請確認瀏覽器的可用儲存空間。"));
+  });
+}
+
+const resumeApi = {
+  async history(account) {
+    const records = await resumeTransaction("readonly", store => store.index("account").getAll(account));
+    return records.sort((first, second) => second.updatedAt.localeCompare(first.updatedAt))
+      .map(({ archive, ...record }) => record);
+  },
+  async generate(account, template, title, imported = []) {
+    const now = new Date().toISOString();
+    const record = {
+      account, id: crypto.randomUUID(), revision: crypto.randomUUID(),
+      title, type: template.type, style: template.style, category: template.category,
+      sections: [...template.labels.map(label => ({ label, text: "" })), ...imported],
+      createdAt: now, updatedAt: now, state: "draft",
+    };
+    await resumeTransaction("readwrite", store => store.add(record));
+    return record;
+  },
+  async save(account, record, title, sections, complete) {
+    const revision = crypto.randomUUID();
+    const updated = {
+      ...record, title, sections, revision, updatedAt: new Date().toISOString(),
+      state: complete ? "complete" : "draft",
+    };
+    if (complete) {
+      updated.archive = { revision, pdf: resumePdf(updated), docx: resumeWord(updated) };
+    } else {
+      delete updated.archive;
+    }
+    await changeResume(account, record.id, record.revision, updated);
+    const { archive, ...metadata } = updated;
+    return metadata;
+  },
+  async duplicate(account, record, title) {
+    const now = new Date().toISOString();
+    const { archive, ...metadata } = record;
+    const copy = {
+      ...metadata, account, id: crypto.randomUUID(), revision: crypto.randomUUID(),
+      title, createdAt: now, updatedAt: now, state: "draft",
+    };
+    await resumeTransaction("readwrite", store => store.add(copy));
+    return copy;
+  },
+  remove(account, record) {
+    return changeResume(account, record.id, record.revision);
+  },
+  async download(account, record, format) {
+    const saved = await resumeTransaction("readonly", store => store.get([account, record.id]));
+    if (saved?.revision !== record.revision || saved.archive?.revision !== saved.revision) {
+      throw new Error("找不到目前版本的檔案，請重新整理清單。");
+    }
+    return saved.archive[format];
+  },
+};
+
+const resumePage = document.querySelector("#resumes");
+const resumeDialog = document.querySelector("#resume-dialog");
+const resumeDialogBody = document.querySelector("#resume-dialog-body");
+const resumeList = document.querySelector("#resume-list");
+const resumeStatus = document.querySelector("#resume-status");
+const resumeSearch = document.querySelector("#resume-search");
+const resumeType = document.querySelector("#resume-type");
+const resumeStyle = document.querySelector("#resume-style");
+const resumeCategory = document.querySelector("#resume-category");
+const resumeState = document.querySelector("#resume-state");
+const resumeTabs = [...resumePage.querySelectorAll("[data-resume-view]")];
+const resumeDates = new Intl.DateTimeFormat("zh-TW", { dateStyle: "medium", timeStyle: "short" });
+let resumeView = "history";
+let resumeOwner;
+let resumeRecords = [];
+let resumeSeed = [];
+
+function resumeElement(tag, text) {
+  const element = document.createElement(tag);
+  if (text !== undefined) element.textContent = text;
+  return element;
+}
+
+function resumeButton(text, action, className = "secondary") {
+  const button = resumeElement("button", text);
+  button.className = className;
+  button.type = "button";
+  button.onclick = action;
+  return button;
+}
+
+function resumeGroup(...children) {
+  const group = resumeElement("div");
+  group.className = "resume-actions";
+  group.append(...children);
+  return group;
+}
+
+function resumeField(label, input) {
+  const field = resumeElement("label", label);
+  field.append(input);
+  return field;
+}
+
+function resumeMessage(text) {
+  resumeStatus.textContent = text;
+}
+
+function resumeSampleCards() {
+  const styles = {
+    "ux-design": "創意設計", "digital-marketing": "創意設計",
+    frontend: "科技現代", "data-analysis": "簡約商務",
+  };
+  return samples.map(sample => ({
+    ...sample, source: "sample", style: styles[sample.id], category: categoriesByRole[sample.role],
+  }));
+}
+
+function localTemplateFavorites() {
+  try {
+    const values = JSON.parse(localStorage.getItem(favoritesKey + ":templates"));
+    return new Set(Array.isArray(values) ? values : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function toggleResumeFavorite(item) {
+  const isSample = item.source === "sample";
+  const saved = isSample ? favorites : localTemplateFavorites();
+  const alreadySaved = saved.has(item.id);
+  if (alreadySaved) saved.delete(item.id);
+  else saved.add(item.id);
+  try {
+    if (isSample) {
+      saveSampleFavorites();
+      renderExamples();
+    } else {
+      localStorage.setItem(favoritesKey + ":templates", JSON.stringify([...saved]));
+    }
+    resumeMessage(alreadySaved ? "已移除收藏。" : "已加入收藏。");
+    renderResumes();
+    const replacement = [...resumeList.querySelectorAll("[data-resume-favorite]")]
+      .find(button => button.dataset.resumeFavorite === item.id);
+    (replacement ?? resumeTabs.find(tab => tab.dataset.resumeView === resumeView)).focus();
+  } catch {
+    if (isSample) favorites = readFavorites();
+    resumeMessage("無法更新收藏，請確認瀏覽器允許儲存資料。");
+  }
+}
+
+function resumeCard(item) {
+  const card = resumeElement("article");
+  card.className = "resume-card";
+  const meta = resumeElement("p", [item.type, item.style, item.category].join(" · "));
+  meta.className = "resume-meta";
+  card.append(meta, resumeElement("h2", item.title));
+  if (resumeView === "history") {
+    card.dataset.style = item.style;
+    card.append(resumeElement("p", item.state === "draft" ? "草稿" : "已完成"));
+    const dates = resumeElement("dl");
+    dates.className = "resume-dates";
+    for (const [label, value] of [["建立時間", item.createdAt], ["最後修改", item.updatedAt]]) {
+      const time = resumeElement("time", resumeDates.format(new Date(value)));
+      time.dateTime = value;
+      const valueCell = resumeElement("dd");
+      valueCell.append(time);
+      dates.append(resumeElement("dt", label), valueCell);
+    }
+    const actions = resumeGroup(
+      resumeButton("預覽", () => showResumePreview(item)),
+      resumeButton(item.state === "draft" ? "繼續編輯" : "編輯", () => editResume(item)),
+      resumeButton("複製", () => duplicateResume(item)),
+      resumeButton("刪除", () => deleteResume(item))
+    );
+    if (item.state === "complete") {
+      actions.append(resumeButton("下載 PDF", () => downloadResume(item, "pdf")),
+        resumeButton("下載 Word", () => downloadResume(item, "docx")));
+    }
+    card.append(dates, actions);
+    return card;
+  }
+  const isSample = item.source === "sample";
+  const saved = (isSample ? favorites : localTemplateFavorites()).has(item.id);
+  const favorite = resumeButton(saved ? "取消收藏" : "收藏", () => toggleResumeFavorite(item));
+  favorite.setAttribute("aria-pressed", String(saved));
+  favorite.dataset.resumeFavorite = item.id;
+  card.append(resumeElement("p", isSample ? item.role + " · 範例" : item.labels.join("、")));
+  card.append(resumeGroup(
+    resumeButton(isSample ? "查看範例" : "套用模板", () => confirmResumeTemplate(item), "primary"),
+    favorite
+  ));
+  return card;
+}
+
+function renderResumes() {
+  const searching = resumeSearch.value.trim().toLowerCase();
+  const catalog = [...resumeTemplates, ...resumeSampleCards()];
+  const templateFavorites = localTemplateFavorites();
+  const items = resumeView === "history" ? resumeRecords : catalog.filter(item =>
+    resumeView === "templates" || (item.source === "sample" ? favorites : templateFavorites).has(item.id)
+  );
+  const filtered = items.filter(item =>
+    [item.title, item.role, item.category].join(" ").toLowerCase().includes(searching) &&
+    (!resumeType.value || item.type === resumeType.value) &&
+    (!resumeStyle.value || item.style === resumeStyle.value) &&
+    (!resumeCategory.value || item.category === resumeCategory.value) &&
+    (resumeView !== "history" || !resumeState.value || item.state === resumeState.value)
+  );
+  resumeList.replaceChildren(...filtered.map(resumeCard));
+  if (!filtered.length) {
+    const emptyText = items.length ? "沒有符合篩選條件的項目。" : {
+      history: "目前沒有履歷或自傳。選擇「從模板建立」開始。",
+      favorites: "目前沒有收藏。可以從模板與範例加入收藏。",
+    }[resumeView];
+    const empty = resumeElement("p", emptyText);
+    empty.className = "resume-empty";
+    resumeList.append(empty);
+  }
+}
+
+function setResumeView(view, resetFilters = false) {
+  resumeView = view;
+  for (const tab of resumeTabs) tab.setAttribute("aria-pressed", String(tab.dataset.resumeView === view));
+  document.querySelector("#resume-state-label").hidden = view !== "history";
+  if (resetFilters) {
+    for (const field of [resumeSearch, resumeType, resumeStyle, resumeCategory, resumeState]) field.value = "";
+  }
+  renderResumes();
+}
+
+async function refreshResumeHistory() {
+  const owner = resumeOwner;
+  const records = await resumeApi.history(owner);
+  if (owner !== resumeOwner || owner !== activeAccount.email) return;
+  resumeRecords = records;
+  renderResumes();
+}
+
+function openResumes(seed = []) {
+  resumeOwner = activeAccount.email;
+  resumeRecords = [];
+  resumeSeed = seed;
+  showWorkspacePage("resumes");
+  resumeMessage(seed.length ? "選擇模板後，即可帶入 AI 對談整理的資料。" : "");
+  setResumeView(seed.length ? "templates" : "history", true);
+  window.scrollTo(0, 0);
+  document.querySelector("#resumes-title").focus();
+  refreshResumeHistory().catch(() => {
+    if (!resumePage.hidden) resumeMessage("無法讀取歷史紀錄，請確認瀏覽器允許儲存資料。");
+  });
+}
+
+function openResumesWithSections(sections) {
+  openResumes(sections);
+}
+
+function resumeModal(title, content) {
+  document.querySelector("#resume-dialog-title").textContent = title;
+  resumeDialogBody.replaceChildren(content);
+  if (!resumeDialog.open) resumeDialog.showModal();
+  else content.querySelector("input, button")?.focus();
+}
+
+function resumeTitleInput(value) {
+  const input = resumeElement("input");
+  input.value = value;
+  input.required = true;
+  input.maxLength = 120;
+  return input;
+}
+
+function resumeForm(onSubmit) {
+  const form = resumeElement("form");
+  const error = resumeElement("p");
+  error.className = "resume-error";
+  error.setAttribute("role", "alert");
+  form.append(error);
+  form.onsubmit = async event => {
+    event.preventDefault();
+    if (resumeDialog.dataset.saving) return;
+    resumeDialog.dataset.saving = "true";
+    const buttons = [...form.querySelectorAll('button[type="submit"]')];
+    buttons.forEach(button => { button.disabled = true; });
+    error.textContent = "";
+    try {
+      await onSubmit(event.submitter?.value);
+    } catch (failure) {
+      error.textContent = failure.message || "無法儲存，請稍後再試。";
+    } finally {
+      delete resumeDialog.dataset.saving;
+      buttons.forEach(button => { button.disabled = false; });
+    }
+  };
+  return form;
+}
+
+function resumeSubmit(text, value = "", className = "primary") {
+  const button = resumeElement("button", text);
+  button.type = "submit";
+  button.value = value;
+  button.className = className;
+  return button;
+}
+
+function confirmResumeTemplate(item) {
+  const isSample = item.source === "sample";
+  const template = isSample ? resumeTemplates.find(candidate =>
+    candidate.type === item.type && candidate.style === item.style
+  ) ?? resumeTemplates.find(candidate => candidate.type === item.type) : item;
+  const title = resumeTitleInput(isSample ? item.title : "我的" + template.type);
+  const account = resumeOwner;
+  const imported = [...resumeSeed, ...(isSample ? [{ label: "範例參考", text: item.text }] : [])];
+  const form = resumeForm(async () => {
+    const name = title.value.trim();
+    if (!name) throw new Error("請輸入文件名稱。");
+    const record = await resumeApi.generate(account, { ...template, category: item.category, style: item.style }, name, imported);
+    resumeSeed = [];
+    setResumeView("history", true);
+    refreshResumeHistory().catch(() => resumeMessage("已建立草稿，重新開啟頁面即可更新清單。"));
+    resumeMessage("已建立草稿。");
+    editResume(record);
+  });
+  form.prepend(resumeElement("p", [template.title, item.style, item.category].join(" · ")),
+    ...(isSample ? [resumeElement("blockquote", item.text)] : []),
+    resumeElement("p", "文件段落：" + [...template.labels, ...imported.map(section => section.label)].join("、")),
+    resumeField("文件名稱", title));
+  form.append(resumeGroup(resumeSubmit("確認模板並生成草稿")));
+  resumeModal(isSample ? item.title : "確認模板", form);
+}
+
+function resumePreviewContent(record) {
+  const preview = resumeElement("article");
+  preview.className = "resume-preview";
+  preview.dataset.style = record.style;
+  preview.append(resumeElement("h3", record.title));
+  for (const section of record.sections) {
+    if (section.text.trim()) preview.append(resumeElement("h4", section.label), resumeElement("p", section.text));
+  }
+  if (preview.childElementCount === 1) preview.append(resumeElement("p", "這份草稿還沒有內容。"));
+  return preview;
+}
+
+function showResumePreview(record) {
+  const layout = resumeElement("div");
+  layout.append(resumePreviewContent(record), resumeGroup(resumeButton("編輯文件", () => editResume(record))));
+  resumeModal("文件預覽", layout);
+}
+
+function editResume(record) {
+  const title = resumeTitleInput(record.title);
+  const sectionInputs = record.sections.map(section => {
+    const textarea = resumeElement("textarea");
+    textarea.rows = 4;
+    textarea.maxLength = 12000;
+    textarea.value = section.text;
+    return { label: section.label, textarea };
+  });
+  const readSections = () => sectionInputs.map(({ label, textarea }) => ({ label, text: textarea.value }));
+  const account = resumeOwner;
+  const form = resumeForm(async mode => {
+    const name = title.value.trim();
+    const sections = readSections();
+    if (!name) throw new Error("請輸入文件名稱。");
+    if (mode === "complete" && !sections.some(section => section.text.trim())) {
+      throw new Error("請至少填寫一個段落再完成文件。");
+    }
+    await resumeApi.save(account, record, name, sections, mode === "complete");
+    resumeDialog.close();
+    resumeMessage(mode === "complete" ? "已完成文件，PDF 與 Word 已可下載。" : "已儲存草稿。");
+    await refreshResumeHistory();
+    document.querySelector("#resumes-title").focus();
+  });
+  const preview = resumeElement("div");
+  preview.hidden = true;
+  const previewButton = resumeButton("預覽修改", () => {
+    preview.hidden = !preview.hidden;
+    previewButton.textContent = preview.hidden ? "預覽修改" : "關閉預覽";
+    previewButton.setAttribute("aria-expanded", String(!preview.hidden));
+    if (!preview.hidden) preview.replaceChildren(resumePreviewContent({ ...record, title: title.value.trim(), sections: readSections() }));
+  });
+  previewButton.setAttribute("aria-expanded", "false");
+  form.prepend(resumeField("文件名稱", title), ...sectionInputs.map(({ label, textarea }) => resumeField(label, textarea)));
+  const saveButtons = record.state === "complete"
+    ? [resumeSubmit("儲存更新並重新匯出", "complete")]
+    : [resumeSubmit("儲存草稿", "draft", "secondary"), resumeSubmit("完成並產生檔案", "complete")];
+  form.append(resumeGroup(previewButton, ...saveButtons), preview);
+  resumeModal("編輯文件", form);
+}
+
+function duplicateResume(record) {
+  const title = resumeTitleInput((record.title.slice(0, 114) + "（副本）"));
+  const account = resumeOwner;
+  const form = resumeForm(async () => {
+    const name = title.value.trim();
+    if (!name) throw new Error("請輸入版本名稱。");
+    await resumeApi.duplicate(account, record, name);
+    resumeDialog.close();
+    setResumeView("history", true);
+    resumeMessage("已建立獨立版本。");
+    await refreshResumeHistory();
+    document.querySelector("#resumes-title").focus();
+  });
+  form.prepend(resumeField("新版本名稱", title));
+  form.append(resumeGroup(resumeSubmit("複製為新草稿")));
+  resumeModal("複製文件", form);
+}
+
+function deleteResume(record) {
+  const account = resumeOwner;
+  const form = resumeForm(async () => {
+    await resumeApi.remove(account, record);
+    resumeDialog.close();
+    resumeMessage("已刪除文件。");
+    await refreshResumeHistory();
+    document.querySelector("#resumes-title").focus();
+  });
+  form.prepend(resumeElement("p", "確定刪除「" + record.title + "」及其下載檔案？"));
+  form.append(resumeGroup(resumeButton("取消", () => resumeDialog.close()), resumeSubmit("確認刪除", "", "resume-danger")));
+  resumeModal("刪除文件", form);
+}
+
+async function downloadResume(record, format) {
+  try {
+    const file = await resumeApi.download(resumeOwner, record, format);
+    const url = URL.createObjectURL(file);
+    const link = resumeElement("a");
+    const filename = record.title.replace(/[<>:"/\\|?*\x00-\x1f]/g, "_");
+    link.href = url;
+    link.download = filename + "." + format;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  } catch (error) {
+    resumeMessage(error.message || "無法下載檔案。");
+  }
+}
+
+for (const value of resumeStyles) resumeStyle.add(new Option(value));
+for (const value of resumeCategories) resumeCategory.add(new Option(value));
+for (const tab of resumeTabs) tab.onclick = () => setResumeView(tab.dataset.resumeView);
+for (const field of [resumeType, resumeStyle, resumeCategory, resumeState]) field.onchange = renderResumes;
+resumeSearch.oninput = renderResumes;
+document.querySelector("#resumes-new").onclick = () => {
+  setResumeView("templates", true);
+  resumeTabs.find(tab => tab.dataset.resumeView === "templates").focus();
+};
+document.querySelector("#resume-close").onclick = () => {
+  if (!resumeDialog.dataset.saving) resumeDialog.close();
+};
+resumeDialog.addEventListener("cancel", event => {
+  if (resumeDialog.dataset.saving) event.preventDefault();
+});
+resumeDialog.addEventListener("close", () => {
+  if (!resumeDialog.open) resumeDialogBody.replaceChildren();
+});
+window.addEventListener("storage", event => {
+  if (resumePage.hidden || resumeView === "history") return;
+  if (event.key === favoritesKey || event.key === favoritesKey + ":templates" || event.key === null) {
+    if (event.key === favoritesKey || event.key === null) favorites = readFavorites();
+    renderResumes();
+  }
+});
