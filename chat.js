@@ -217,18 +217,20 @@ function openChat(emailAddress) {
 function showWorkspacePage(page = "home") {
   chat.hidden = page !== "chat";
   document.querySelector("#resumes").hidden = page !== "resumes";
+  document.querySelector("#resume-editor").hidden = page !== "resume-editor";
+  if (page !== "resume-editor") document.querySelector("#resume-editor-body").replaceChildren();
   document.querySelector(".content > .inner").hidden = page !== "home";
   const homeNav = document.querySelector("#home-nav");
   const chatNav = document.querySelector('nav [data-module="AI 對談"]');
   const resumesNav = document.querySelector("#resumes-nav");
-  const activeNav = { home: homeNav, chat: chatNav, resumes: resumesNav }[page];
+  const activeNav = { home: homeNav, chat: chatNav, resumes: resumesNav, "resume-editor": resumesNav }[page];
   for (const item of [homeNav, chatNav, resumesNav]) {
     const selected = item === activeNav;
     item.classList.toggle("active", selected);
     if (selected) item.setAttribute("aria-current", "page");
     else item.removeAttribute("aria-current");
   }
-  document.querySelector(".breadcrumb strong").textContent = { home: "探索靈感", chat: "AI 對談", resumes: "我的履歷" }[page];
+  document.querySelector(".breadcrumb strong").textContent = { home: "探索靈感", chat: "AI 對談", resumes: "我的履歷", "resume-editor": "我的履歷 / 編輯文件" }[page];
 }
 
 function returnHome() {

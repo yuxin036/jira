@@ -53,3 +53,38 @@
 .resume-error { color: #9d2336; }
 .resume-danger { background: #9d2336; color: #fff; }
 .resume-number { margin-inline-start: 4px; font-weight: 600; vertical-align: middle; }
+
+.resume-history-card { padding: 0; overflow: hidden; border-top-width: 1px; }
+.resume-history-card .resume-card-cover { position: relative; display: block; width: 100%; height: auto; border: 0; border-radius: 0; }
+.resume-card-cover .example-preview { border-radius: 0; }
+.resume-quick-actions {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-content: center;
+  justify-content: center;
+  align-items: center;
+  padding: 12px;
+  background: #30274526;
+}
+.resume-card-info { padding: 14px 16px 16px; }
+@media (hover: hover) and (pointer: fine) {
+  .resume-quick-actions { opacity: 0; pointer-events: none; }
+  .resume-history-card:hover .resume-quick-actions,
+  .resume-history-card:focus-within .resume-quick-actions { opacity: 1; pointer-events: auto; }
+}
+#resume-editor-body { margin-top: 20px; max-width: 860px; }
+#resume-editor form { display: grid; gap: 16px; }
+#resume-editor label { display: grid; gap: 6px; font-weight: 650; }
+#resume-editor textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: white;
+  color: inherit;
+  font: inherit;
+  font-weight: normal;
+  resize: vertical;
+}
+#resume-editor form > .resume-actions { margin-top: 4px; }

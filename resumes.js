@@ -192,6 +192,8 @@ const resumeApi = {
 };
 
 const resumePage = document.querySelector("#resumes");
+const resumeEditor = document.querySelector("#resume-editor");
+const resumeEditorBody = document.querySelector("#resume-editor-body");
 const resumeDialog = document.querySelector("#resume-dialog");
 const resumeDialogBody = document.querySelector("#resume-dialog-body");
 const resumeList = document.querySelector("#resume-list");
@@ -298,7 +300,27 @@ function resumeCard(item) {
   card.append(meta, resumeElement("h2", item.title));
   if (resumeView === "history") {
     card.dataset.style = item.style;
-    card.append(resumeElement("p", item.state === "draft" ? "草稿" : "已完成"));
+    card.classList.add("resume-history-card");
+    const thumbnail = resumeElement("div");
+    thumbnail.className = "example-preview";
+    thumbnail.setAttribute("aria-hidden", "true");
+    const paper = resumeElement("span");
+    paper.className = "paper";
+    paper.append(resumeElement("strong", item.type), resumeElement("i"), resumeElement("i"));
+    thumbnail.append(paper);
+    const quickActions = resumeGroup(
+      resumeButton("匯出 PDF", () => downloadResume(item, "pdf"), "secondary", 9),
+      resumeButton("繼續編輯", () => editResume(item), "primary", 6)
+    );
+    quickActions.classList.add("resume-quick-actions");
+    const cover = resumeElement("div");
+    cover.className = "example resume-card-cover";
+    cover.dataset.type = item.type;
+    cover.append(thumbnail, quickActions);
+    const info = resumeElement("div");
+    info.className = "resume-card-info";
+    info.append(meta, card.querySelector("h2"), resumeElement("p", item.state === "draft" ? "草稿" : "已完成"));
+    card.append(cover, info);
     const dates = resumeElement("dl");
     dates.className = "resume-dates";
     for (const [label, value] of [["建立時間", item.createdAt], ["最後修改", item.updatedAt]]) {
@@ -310,15 +332,13 @@ function resumeCard(item) {
     }
     const actions = resumeGroup(
       resumeButton("預覽", () => showResumePreview(item), "secondary", 5),
-      resumeButton(item.state === "draft" ? "繼續編輯" : "編輯", () => editResume(item), "secondary", 6),
       resumeButton("複製", () => duplicateResume(item), "secondary", 7),
       resumeButton("刪除", () => deleteResume(item), "secondary", 8)
     );
     if (item.state === "complete") {
-      actions.append(resumeButton("下載 PDF", () => downloadResume(item, "pdf"), "secondary", 9),
-        resumeButton("下載 Word", () => downloadResume(item, "docx")));
+      actions.append(resumeButton("下載 Word", () => downloadResume(item, "docx")));
     }
-    card.append(dates, actions);
+    info.append(dates, actions);
     return card;
   }
   const isSample = item.source === "sample";
@@ -432,8 +452,9 @@ function resumeForm(onSubmit) {
   form.append(error);
   form.onsubmit = async event => {
     event.preventDefault();
-    if (resumeDialog.dataset.saving) return;
-    resumeDialog.dataset.saving = "true";
+    const container = form.closest("dialog, #resume-editor");
+    if (container.dataset.saving) return;
+    container.dataset.saving = "true";
     const buttons = [...form.querySelectorAll('button[type="submit"]')];
     buttons.forEach(button => { button.disabled = true; });
     error.textContent = "";
@@ -442,7 +463,7 @@ function resumeForm(onSubmit) {
     } catch (failure) {
       error.textContent = failure.message || "無法儲存，請稍後再試。";
     } finally {
-      delete resumeDialog.dataset.saving;
+      delete container.dataset.saving;
       buttons.forEach(button => { button.disabled = false; });
     }
   };
@@ -501,6 +522,16 @@ function showResumePreview(record) {
   resumeModal("文件預覽", layout, 5);
 }
 
+function returnToResumes() {
+  showWorkspacePage("resumes");
+  window.scrollTo(0, 0);
+  document.querySelector("#resumes-title").focus();
+}
+
+document.querySelector("#resume-editor-back").onclick = () => {
+  if (!resumeEditor.dataset.saving) returnToResumes();
+};
+
 function editResume(record) {
   const title = resumeTitleInput(record.title);
   const sectionInputs = record.sections.map(section => {
@@ -520,10 +551,10 @@ function editResume(record) {
       throw new Error("請至少填寫一個段落再完成文件。");
     }
     await resumeApi.save(account, record, name, sections, mode === "complete");
-    resumeDialog.close();
+    if (resumeEditor.hidden || !resumeEditorBody.contains(form)) return;
+    returnToResumes();
     resumeMessage(mode === "complete" ? "已完成文件，PDF 與 Word 已可下載。" : "已儲存草稿。");
-    await refreshResumeHistory();
-    document.querySelector("#resumes-title").focus();
+    refreshResumeHistory().catch(() => resumeMessage("文件已儲存，請重新開啟我的履歷以更新清單。"));
   });
   const preview = resumeElement("div");
   preview.hidden = true;
@@ -539,7 +570,12 @@ function editResume(record) {
     ? [resumeSubmit("儲存更新並重新匯出", "complete")]
     : [resumeSubmit("儲存草稿", "draft", "secondary"), resumeSubmit("完成並產生檔案", "complete")];
   form.append(resumeGroup(previewButton, ...saveButtons), preview);
-  resumeModal("編輯文件", form, 6);
+  if (resumeDialog.open) resumeDialog.close();
+  document.querySelector("#resume-editor-name").textContent = record.title;
+  resumeEditorBody.replaceChildren(form);
+  showWorkspacePage("resume-editor");
+  window.scrollTo(0, 0);
+  document.querySelector("#resume-editor-title").focus();
 }
 
 function duplicateResume(record) {
@@ -576,7 +612,9 @@ function deleteResume(record) {
 
 async function downloadResume(record, format) {
   try {
-    const file = await resumeApi.download(resumeOwner, record, format);
+    const file = record.state === "draft"
+      ? resumePdf(record)
+      : await resumeApi.download(resumeOwner, record, format);
     const url = URL.createObjectURL(file);
     const link = resumeElement("a");
     const filename = record.title.replace(/[<>:"/\\|?*\x00-\x1f]/g, "_");
