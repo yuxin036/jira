@@ -615,7 +615,6 @@ function editResume(record) {
   preview.setAttribute("aria-labelledby", "resume-live-heading");
   const previewHeading = resumeElement("h2", "即時預覽");
   previewHeading.id = "resume-live-heading";
-  previewHeading.tabIndex = -1;
   const paper = resumeElement("div");
   preview.append(previewHeading, paper);
   const updatePreview = () => paper.replaceChildren(resumePreviewContent({
@@ -623,15 +622,11 @@ function editResume(record) {
   }));
   form.addEventListener("input", updatePreview);
   updatePreview();
-  const previewButton = resumeButton("查看預覽", () => {
-    previewHeading.focus({ preventScroll: true });
-    preview.scrollIntoView({ block: "nearest" });
-  });
   form.prepend(design, resumeField("文件名稱", title), ...sectionInputs.map(({ label, textarea }) => resumeField(label, textarea)));
   const saveButtons = record.state === "complete"
     ? [resumeSubmit("儲存更新並重新匯出", "complete")]
     : [resumeSubmit("儲存草稿", "draft", "secondary"), resumeSubmit("完成並產生檔案", "complete")];
-  form.append(resumeGroup(previewButton, ...saveButtons));
+  form.append(resumeGroup(...saveButtons));
   if (resumeDialog.open) resumeDialog.close();
   document.querySelector("#resume-editor-name").textContent = record.title;
   resumeEditorBody.replaceChildren(form, preview);
