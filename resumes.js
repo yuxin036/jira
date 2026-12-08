@@ -154,10 +154,10 @@ const resumeApi = {
     await resumeTransaction("readwrite", store => store.add(record));
     return record;
   },
-  async save(account, record, title, sections, complete) {
+  async save(account, record, title, sections, format, complete) {
     const revision = crypto.randomUUID();
     const updated = {
-      ...record, title, sections, revision, updatedAt: new Date().toISOString(),
+      ...record, title, sections, format, revision, updatedAt: new Date().toISOString(),
       state: complete ? "complete" : "draft",
     };
     if (complete) {
@@ -510,8 +510,12 @@ function confirmResumeTemplate(item) {
 function resumePreviewContent(record) {
   const preview = resumeElement("article");
   preview.className = "resume-preview";
-  preview.dataset.style = record.style;
-  preview.append(resumeElement("h3", record.title));
+  const format = resumeFormatting(record);
+  preview.dataset.layout = format.layout;
+  preview.style.setProperty("--document-accent", format.accent);
+  preview.style.setProperty("--resume-font", resumeFonts[format.font].css);
+  preview.style.setProperty("--resume-size", format.size + "pt");
+  preview.append(resumeElement("h3", record.title || "未命名文件"));
   for (const section of record.sections) {
     if (section.text.trim()) preview.append(resumeElement("h4", section.label), resumeElement("p", section.text));
   }
@@ -535,7 +539,22 @@ document.querySelector("#resume-editor-back").onclick = () => {
   if (!resumeEditor.dataset.saving) returnToResumes();
 };
 
+function resumeSelect(entries, current) {
+  const select = resumeElement("select");
+  for (const [value, label] of entries) select.add(new Option(label, value));
+  select.value = current;
+  return select;
+}
+
 function editResume(record) {
+  const current = resumeFormatting(record);
+  const font = resumeSelect(Object.entries(resumeFonts).map(([key, item]) => [key, item.label]), current.font);
+  const layout = resumeSelect(Object.entries(resumeLayouts), current.layout);
+  const size = resumeSelect(Array.from({ length: 7 }, (_, index) => [String(index + 10), (index + 10) + " pt"]), String(current.size));
+  const accent = resumeElement("input");
+  accent.type = "color";
+  accent.value = current.accent;
+  const readFormat = () => ({ font: font.value, layout: layout.value, accent: accent.value, size: Number(size.value) });
   const title = resumeTitleInput(record.title);
   const sectionInputs = record.sections.map(section => {
     const textarea = resumeElement("textarea");
@@ -553,29 +572,42 @@ function editResume(record) {
     if (mode === "complete" && !sections.some(section => section.text.trim())) {
       throw new Error("請至少填寫一個段落再完成文件。");
     }
-    await resumeApi.save(account, record, name, sections, mode === "complete");
+    await resumeApi.save(account, record, name, sections, readFormat(), mode === "complete");
     if (resumeEditor.hidden || !resumeEditorBody.contains(form)) return;
     returnToResumes();
     resumeMessage(mode === "complete" ? "已完成文件，PDF 與 Word 已可下載。" : "已儲存草稿。");
     refreshResumeHistory().catch(() => resumeMessage("文件已儲存，請重新開啟我的履歷以更新清單。"));
   });
-  const preview = resumeElement("div");
-  preview.hidden = true;
-  const previewButton = resumeButton("預覽修改", () => {
-    preview.hidden = !preview.hidden;
-    previewButton.textContent = preview.hidden ? "預覽修改" : "關閉預覽";
-    previewButton.setAttribute("aria-expanded", String(!preview.hidden));
-    if (!preview.hidden) preview.replaceChildren(resumePreviewContent({ ...record, title: title.value.trim(), sections: readSections() }));
+  const design = resumeElement("fieldset");
+  design.className = "resume-design";
+  design.append(resumeElement("legend", "樣式與版型"), resumeField("版型", layout), resumeField("字體", font),
+    resumeField("內文字級", size), resumeField("標題顏色", accent));
+
+  const preview = resumeElement("section");
+  preview.className = "resume-editor-preview";
+  preview.setAttribute("aria-labelledby", "resume-live-heading");
+  const previewHeading = resumeElement("h2", "即時預覽");
+  previewHeading.id = "resume-live-heading";
+  previewHeading.tabIndex = -1;
+  const paper = resumeElement("div");
+  preview.append(previewHeading, paper);
+  const updatePreview = () => paper.replaceChildren(resumePreviewContent({
+    ...record, title: title.value.trim(), sections: readSections(), format: readFormat(),
+  }));
+  form.addEventListener("input", updatePreview);
+  updatePreview();
+  const previewButton = resumeButton("查看預覽", () => {
+    previewHeading.focus({ preventScroll: true });
+    preview.scrollIntoView({ block: "nearest" });
   });
-  previewButton.setAttribute("aria-expanded", "false");
-  form.prepend(resumeField("文件名稱", title), ...sectionInputs.map(({ label, textarea }) => resumeField(label, textarea)));
+  form.prepend(design, resumeField("文件名稱", title), ...sectionInputs.map(({ label, textarea }) => resumeField(label, textarea)));
   const saveButtons = record.state === "complete"
     ? [resumeSubmit("儲存更新並重新匯出", "complete")]
     : [resumeSubmit("儲存草稿", "draft", "secondary"), resumeSubmit("完成並產生檔案", "complete")];
-  form.append(resumeGroup(previewButton, ...saveButtons), preview);
+  form.append(resumeGroup(previewButton, ...saveButtons));
   if (resumeDialog.open) resumeDialog.close();
   document.querySelector("#resume-editor-name").textContent = record.title;
-  resumeEditorBody.replaceChildren(form);
+  resumeEditorBody.replaceChildren(form, preview);
   showWorkspacePage("resume-editor");
   window.scrollTo(0, 0);
   document.querySelector("#resume-editor-title").focus();

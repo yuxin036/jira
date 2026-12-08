@@ -6,6 +6,23 @@ const resumeFileAccents = {
   "創意設計": "#75528c",
 };
 
+const resumeFonts = {
+  sans: { label: "黑體", word: "Microsoft JhengHei", css: '"Microsoft JhengHei", "PingFang TC", sans-serif' },
+  serif: { label: "明體", word: "PMingLiU", css: '"PMingLiU", "Songti TC", serif' },
+  kai: { label: "楷體", word: "DFKai-SB", css: '"DFKai-SB", "Kaiti TC", serif' },
+};
+const resumeLayouts = { classic: "經典單欄", centered: "置中標題", compact: "緊湊分隔線" };
+
+function resumeFormatting(doc) {
+  const settings = doc.format ?? {};
+  return {
+    font: Object.hasOwn(resumeFonts, settings.font) ? settings.font : "sans",
+    accent: /^#[0-9a-f]{6}$/i.test(settings.accent) ? settings.accent : resumeFileAccents[doc.style] ?? "#344152",
+    layout: Object.hasOwn(resumeLayouts, settings.layout) ? settings.layout : "classic",
+    size: Number.isInteger(settings.size) && settings.size >= 10 && settings.size <= 16 ? settings.size : 12,
+  };
+}
+
 function resumeFileSections(doc) {
   return doc.sections.filter(section => section.text.trim());
 }
@@ -56,13 +73,28 @@ function resumeZip(entries) {
 function resumeWord(doc) {
   const xml = text => text.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, "")
     .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  const accent = (resumeFileAccents[doc.style] ?? "#344152").slice(1);
-  const paragraph = (text, heading = false) =>
-    '<w:p><w:r>' + (heading ? '<w:rPr><w:b/><w:color w:val="' + accent + '"/><w:sz w:val="30"/></w:rPr>' : '') +
-    '<w:t xml:space="preserve">' + xml(text) + '</w:t></w:r></w:p>';
-  const body = paragraph(doc.title, true) + resumeFileSections(doc).map(section =>
-    paragraph(section.label, true) + section.text.split("\n").map(line => paragraph(line)).join("")
-  ).join("");
+  const { accent, font, layout, size } = resumeFormatting(doc);
+  const color = accent.slice(1);
+  const fontName = resumeFonts[font].word;
+  const margin = layout === "compact" ? 850 : 1160;
+  function paragraph(text, kind = "body") {
+    const heading = kind !== "body";
+    const pointSize = size + (kind === "title" ? 10 : heading ? 3 : 0);
+    const spacing = kind === "title" ? 260 : heading ? (layout === "compact" ? 95 : 220) : 65;
+    const rule = kind === "section" && layout === "compact"
+      ? '<w:pBdr><w:bottom w:val="single" w:sz="5" w:space="2" w:color="' + color + '"/></w:pBdr>' : "";
+    const align = kind === "title" && layout === "centered" ? '<w:jc w:val="center"/>' : "";
+    const fonts = '<w:rFonts w:ascii="' + fontName + '" w:hAnsi="' + fontName + '" w:eastAsia="' + fontName + '"/>';
+    return '<w:p><w:pPr>' + (heading ? '<w:keepNext/>' : '') + rule +
+      '<w:spacing w:before="' + spacing + '"/>' + align + '</w:pPr><w:r><w:rPr>' + fonts +
+      (heading ? '<w:b/><w:color w:val="' + color + '"/>' : '') +
+      '<w:sz w:val="' + (pointSize * 2) + '"/></w:rPr><w:t xml:space="preserve">' + xml(text) + '</w:t></w:r></w:p>';
+  }
+  const body = paragraph(doc.title, "title") + resumeFileSections(doc).map(section =>
+    paragraph(section.label, "section") + section.text.split("\n").map(line => paragraph(line)).join("")
+  ).join("") + '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="' + margin +
+    '" w:right="' + margin + '" w:bottom="' + margin + '" w:left="' + margin +
+    '" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr>';
   return resumeZip([
     ["[Content_Types].xml", '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'],
     ["_rels/.rels", '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'],
@@ -75,47 +107,59 @@ function resumePdf(doc) {
   canvas.width = 1190;
   canvas.height = 1684;
   const context = canvas.getContext("2d");
-  const accent = resumeFileAccents[doc.style] ?? "#344152";
+  const { accent, font, layout, size: bodySize } = resumeFormatting(doc);
+  const margin = layout === "compact" ? 64 : 84;
   const images = [];
   let y;
   function beginPage() {
     context.fillStyle = "#fff";
     context.fillRect(0, 0, canvas.width, canvas.height);
-    y = 84;
+    y = margin;
   }
   function capturePage() {
     const jpeg = canvas.toDataURL("image/jpeg", 0.9).split(",")[1];
     images.push(Uint8Array.from(atob(jpeg), character => character.charCodeAt(0)));
   }
-  function printLine(text, size, heading) {
-    if (y + size * 1.5 > canvas.height - 84) {
+  function printLine(text, size, heading, centered) {
+    if (y + size * 1.5 > canvas.height - margin) {
       capturePage();
       beginPage();
     }
     context.fillStyle = heading ? accent : "#24212b";
-    context.fillText(text, 84, y + size);
+    const x = centered ? (canvas.width - context.measureText(text).width) / 2 : margin;
+    context.fillText(text, x, y + size);
     y += size * 1.5;
   }
-  function printText(text, size, heading = false) {
-    context.font = (heading ? "bold " : "") + size + 'px "Microsoft JhengHei", "PingFang TC", sans-serif';
+  function printText(text, size, heading = false, centered = false) {
+    context.font = (heading ? "bold " : "") + size + "px " + resumeFonts[font].css;
     for (const paragraph of text.split("\n")) {
       let line = "";
       for (const character of paragraph) {
-        if (line && context.measureText(line + character).width > canvas.width - 168) {
-          printLine(line, size, heading);
+        if (line && context.measureText(line + character).width > canvas.width - margin * 2) {
+          printLine(line, size, heading, centered);
           line = "";
         }
         line += character;
       }
-      printLine(line, size, heading);
+      printLine(line, size, heading, centered);
     }
   }
   beginPage();
-  printText(doc.title, 48, true);
+  const bodyPixels = bodySize * 2;
+  printText(doc.title, bodyPixels + 19, true, layout === "centered");
   for (const section of resumeFileSections(doc)) {
-    y += 22;
-    printText(section.label, 34, true);
-    printText(section.text, 29);
+    y += layout === "compact" ? 16 : 24;
+    if (y + bodyPixels * 3.5 > canvas.height - margin) {
+      capturePage();
+      beginPage();
+    }
+    printText(section.label, bodyPixels + 5, true);
+    if (layout === "compact") {
+      context.fillStyle = accent;
+      context.fillRect(margin, y, canvas.width - margin * 2, 2);
+      y += 8;
+    }
+    printText(section.text, bodyPixels);
   }
   capturePage();
 

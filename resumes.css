@@ -85,7 +85,59 @@
   .resume-history-card:hover .resume-quick-actions,
   .resume-history-card:focus-within .resume-quick-actions { opacity: 1; pointer-events: auto; }
 }
-#resume-editor-body { margin-top: 20px; max-width: 860px; }
+#resume-editor-body {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  align-items: start;
+  gap: clamp(18px, 3vw, 34px);
+  margin-top: 20px;
+}
+.resume-design {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: white;
+}
+.resume-design legend { font-weight: 700; padding: 0 6px; }
+.resume-design select, .resume-design input[type="color"] {
+  width: 100%;
+  min-width: 0;
+  height: 40px;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: white;
+  color: inherit;
+  font: inherit;
+  font-weight: normal;
+}
+.resume-editor-preview { min-width: 0; position: sticky; top: 12px; }
+.resume-editor-preview h2 { margin: 0 0 10px; font-size: 1rem; }
+.resume-editor-preview .resume-preview { min-height: min(580px, 105vw); }
+.resume-preview {
+  font-family: var(--resume-font, inherit);
+  font-size: var(--resume-size, 12pt);
+  padding: clamp(18px, 3vw, 34px);
+}
+.resume-preview h3 { font-size: 1.65em; margin-bottom: .7em; }
+.resume-preview h4 { font-size: 1.15em; }
+.resume-preview p { margin: 0 0 0.6em; }
+.resume-preview[data-layout="centered"] h3 { text-align: center; }
+.resume-preview[data-layout="compact"] { padding: clamp(14px, 2vw, 24px); }
+.resume-preview[data-layout="compact"] h4 {
+  margin-top: .65em;
+  border-bottom: 1px solid var(--document-accent);
+  padding-bottom: .16em;
+}
+@media (max-width: 840px) {
+  #resume-editor-body { grid-template-columns: minmax(0, 1fr); }
+  .resume-editor-preview { position: static; }
+}
 #resume-editor form { display: grid; gap: 16px; }
 #resume-editor label { display: grid; gap: 6px; font-weight: 650; }
 #resume-editor textarea {
