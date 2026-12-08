@@ -285,7 +285,7 @@ function toggleResumeFavorite(item) {
     renderResumes();
     const replacement = [...resumeList.querySelectorAll("[data-resume-favorite]")]
       .find(button => button.dataset.resumeFavorite === item.id);
-    (replacement ?? resumeTabs.find(tab => tab.dataset.resumeView === resumeView)).focus();
+    if (!resumeDialog.open) (replacement ?? resumeTabs.find(tab => tab.dataset.resumeView === resumeView)).focus();
   } catch {
     if (isSample) favorites = readFavorites();
     resumeMessage("無法更新收藏，請確認瀏覽器允許儲存資料。");
@@ -369,7 +369,7 @@ function renderResumes() {
   const catalog = [...resumeTemplates, ...resumeSampleCards()];
   const templateFavorites = localTemplateFavorites();
   const items = resumeView === "history" ? resumeRecords : catalog.filter(item =>
-    resumeView === "templates" || (item.source === "sample" ? favorites : templateFavorites).has(item.id)
+    (item.source === "sample" ? favorites : templateFavorites).has(item.id)
   );
   const filtered = items.filter(item =>
     [item.title, item.role, item.category].join(" ").toLowerCase().includes(searching) &&
@@ -382,7 +382,7 @@ function renderResumes() {
   if (!filtered.length) {
     const emptyText = items.length ? "沒有符合篩選條件的項目。" : {
       history: "目前沒有履歷或自傳。選擇「從模板建立」開始。",
-      favorites: "目前沒有收藏。可以從模板與範例加入收藏。",
+      favorites: "目前沒有收藏。可在「探索靈感」收藏範例，或在「從模板建立」收藏模板。",
     }[resumeView];
     const empty = resumeElement("p", emptyText);
     empty.className = "resume-empty";
@@ -418,7 +418,7 @@ function openResumes(seed = []) {
   resumeSeed = seed;
   showWorkspacePage("resumes");
   resumeMessage(seed.length ? "選擇模板後，即可帶入 AI 對談整理的資料。" : "");
-  setResumeView(seed.length ? "templates" : "history", true);
+  setResumeView("history", true);
   window.scrollTo(0, 0);
   document.querySelector("#resumes-title").focus();
   refreshResumeHistory().catch(() => {
@@ -428,6 +428,7 @@ function openResumes(seed = []) {
 
 function openResumesWithSections(sections) {
   openResumes(sections);
+  confirmResumeTemplate();
 }
 
 function resumeModal(title, content, number) {
@@ -441,6 +442,7 @@ function resumeModal(title, content, number) {
 
 function resumeTitleInput(value) {
   const input = resumeElement("input");
+  input.defaultValue = value;
   input.value = value;
   input.required = true;
   input.maxLength = 120;
@@ -482,27 +484,52 @@ function resumeSubmit(text, value = "", className = "primary") {
 }
 
 function confirmResumeTemplate(item) {
-  const isSample = item.source === "sample";
-  const template = isSample ? resumeTemplates.find(candidate =>
+  const isSample = item?.source === "sample";
+  const initialTemplate = isSample ? resumeTemplates.find(candidate =>
     candidate.type === item.type && candidate.style === item.style
-  ) ?? resumeTemplates.find(candidate => candidate.type === item.type) : item;
-  const title = resumeTitleInput(isSample ? item.title : "我的" + template.type);
+  ) ?? resumeTemplates.find(candidate => candidate.type === item.type) : item ?? resumeTemplates[0];
+  const selection = item ? null : resumeSelect(resumeTemplates.map(template => [template.id, template.title]), initialTemplate.id);
+  const selectedTemplate = () => selection ? resumeTemplates.find(template => template.id === selection.value) : initialTemplate;
+  const title = resumeTitleInput(isSample ? item.title : "我的" + initialTemplate.type);
   const account = resumeOwner;
   const imported = [...resumeSeed, ...(isSample ? [{ label: "範例參考", text: item.text }] : [])];
   const form = resumeForm(async () => {
     const name = title.value.trim();
     if (!name) throw new Error("請輸入文件名稱。");
-    const record = await resumeApi.generate(account, { ...template, category: item.category, style: item.style }, name, imported);
+    const template = selectedTemplate();
+    const record = await resumeApi.generate(account, { ...template, category: item?.category ?? template.category, style: item?.style ?? template.style }, name, imported);
     resumeSeed = [];
     setResumeView("history", true);
     refreshResumeHistory().catch(() => resumeMessage("已建立草稿，重新開啟頁面即可更新清單。"));
     resumeMessage("已建立草稿。");
     editResume(record);
   });
-  form.prepend(resumeElement("p", [template.title, item.style, item.category].join(" · ")),
-    ...(isSample ? [resumeElement("blockquote", item.text)] : []),
-    resumeElement("p", "文件段落：" + [...template.labels, ...imported.map(section => section.label)].join("、")),
-    resumeField("文件名稱", title));
+  const summary = resumeElement("p");
+  const sections = resumeElement("p");
+  const favorite = resumeButton("收藏模板", () => {
+    toggleResumeFavorite(selectedTemplate());
+    updateTemplateDetails();
+  });
+  function updateTemplateDetails() {
+    const template = selectedTemplate();
+    summary.textContent = [template.title, item?.style ?? template.style, item?.category ?? template.category].join(" · ");
+    sections.textContent = "文件段落：" + [...template.labels, ...imported.map(section => section.label)].join("、");
+    const saved = localTemplateFavorites().has(template.id);
+    favorite.textContent = saved ? "取消收藏模板" : "收藏模板";
+    favorite.setAttribute("aria-pressed", String(saved));
+  }
+  if (selection) {
+    selection.onchange = () => {
+      if (title.value === title.defaultValue) {
+        title.defaultValue = "我的" + selectedTemplate().type;
+        title.value = title.defaultValue;
+      }
+      updateTemplateDetails();
+    };
+  }
+  updateTemplateDetails();
+  form.prepend(...(selection ? [resumeField("選擇模板", selection), favorite] : []), summary,
+    ...(isSample ? [resumeElement("blockquote", item.text)] : []), sections, resumeField("文件名稱", title));
   form.append(resumeGroup(resumeSubmit("確認模板並生成草稿")));
   resumeModal(isSample ? item.title : "確認模板", form, 4);
 }
@@ -683,10 +710,7 @@ for (const group of [resumeType, resumeCategory]) {
 for (const tab of resumeTabs) tab.onclick = () => setResumeView(tab.dataset.resumeView);
 for (const field of [resumeStyle, resumeState]) field.onchange = renderResumes;
 resumeSearch.oninput = renderResumes;
-document.querySelector("#resumes-new").onclick = () => {
-  setResumeView("templates", true);
-  resumeTabs.find(tab => tab.dataset.resumeView === "templates").focus();
-};
+document.querySelector("#resumes-new").onclick = () => confirmResumeTemplate();
 document.querySelector("#resume-close").onclick = () => {
   if (!resumeDialog.dataset.saving) resumeDialog.close();
 };
@@ -694,7 +718,10 @@ resumeDialog.addEventListener("cancel", event => {
   if (resumeDialog.dataset.saving) event.preventDefault();
 });
 resumeDialog.addEventListener("close", () => {
-  if (!resumeDialog.open) resumeDialogBody.replaceChildren();
+  if (!resumeDialog.open) {
+    resumeDialogBody.replaceChildren();
+    resumeSeed = [];
+  }
 });
 window.addEventListener("storage", event => {
   if (resumePage.hidden || resumeView === "history") return;

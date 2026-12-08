@@ -9,7 +9,7 @@
 .resumes-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 14px; }
 .resumes-filters label, #resume-dialog label { display: grid; gap: 5px; font-weight: 650; }
 .resumes-filters input, .resumes-filters select { height: 42px; }
-.resumes-filters select, #resume-dialog textarea {
+.resumes-filters select, #resume-dialog select, #resume-dialog textarea {
   width: 100%;
   min-width: 0;
   padding: 8px 10px;
