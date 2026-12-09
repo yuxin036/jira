@@ -178,7 +178,8 @@ function renderChat() {
     makeDocument.className = "secondary";
     makeDocument.textContent = "帶入我的履歷";
     makeDocument.onclick = () => openResumesWithSections(
-      [...facts].map(([label, text]) => ({ label, text }))
+      [...facts].map(([label, text]) => ({ label, text })),
+      { purpose: data.purpose, type: data.document === "撰寫自傳" ? "自傳" : "履歷" }
     );
     choices.append(makeDocument);
     const restart = document.createElement("button");
