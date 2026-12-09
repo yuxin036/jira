@@ -676,9 +676,39 @@ function editResume(record) {
     textarea.rows = 4;
     textarea.maxLength = 12000;
     textarea.value = section.text;
-    return { label: section.label, textarea };
+    const field = resumeField(section.label, textarea);
+    if (record.type !== "履歷" || section.label !== "作品集") return { field, textarea, label: section.label };
+
+    const portfolio = resumeElement("div");
+    portfolio.className = "resume-portfolio";
+    const caption = resumeElement("span");
+    const hint = resumeElement("small", "選填");
+    hint.setAttribute("aria-hidden", "true");
+    caption.append(field.firstChild, hint);
+    field.prepend(caption);
+    textarea.id = "resume-portfolio-content";
+    textarea.setAttribute("aria-label", section.label);
+    const toggle = resumeButton("刪除", () => {
+      textarea.hidden = !textarea.hidden;
+      updatePortfolioButton();
+      updatePreview();
+      if (!textarea.hidden) textarea.focus();
+    });
+    toggle.classList.add("resume-portfolio-toggle");
+    toggle.setAttribute("aria-controls", textarea.id);
+    function updatePortfolioButton() {
+      toggle.textContent = textarea.hidden ? "新增作品集" : "刪除";
+      toggle.setAttribute("aria-label", textarea.hidden ? "新增作品集" : "刪除作品集");
+      toggle.setAttribute("aria-expanded", String(!textarea.hidden));
+    }
+    textarea.hidden = !textarea.value.trim();
+    updatePortfolioButton();
+    portfolio.append(field, toggle);
+    return { field: portfolio, textarea, label: section.label };
   });
-  const readSections = () => sectionInputs.map(({ label, textarea }) => ({ label, text: textarea.value }));
+  const readSections = () => sectionInputs.map(({ label, textarea }) => ({
+    label, text: textarea.hidden ? "" : textarea.value,
+  }));
   const account = resumeOwner;
   const form = resumeForm(async mode => {
     const name = title.value.trim();
@@ -688,10 +718,14 @@ function editResume(record) {
       throw new Error("請至少填寫一個段落再完成文件。");
     }
     await resumeApi.save(account, record, name, sections, readFormat(), mode === "complete");
+    const refreshed = await refreshResumeHistory().then(() => true, () => false);
     if (resumeEditor.hidden || !resumeEditorBody.contains(form)) return;
     returnToResumes();
+    if (!refreshed) {
+      resumeMessage("文件已儲存，請重新開啟我的履歷以更新清單。");
+      return;
+    }
     resumeMessage(mode === "complete" ? "已完成文件，PDF 與 Word 已可下載。" : "已儲存草稿。");
-    refreshResumeHistory().catch(() => resumeMessage("文件已儲存，請重新開啟我的履歷以更新清單。"));
   });
   const design = resumeElement("fieldset");
   design.className = "resume-design";
@@ -710,7 +744,7 @@ function editResume(record) {
   }));
   form.addEventListener("input", updatePreview);
   updatePreview();
-  form.prepend(design, resumeField("文件名稱", title), ...sectionInputs.map(({ label, textarea }) => resumeField(label, textarea)));
+  form.prepend(design, resumeField("文件名稱", title), ...sectionInputs.map(({ field }) => field));
   const saveButtons = record.state === "complete"
     ? [resumeSubmit("儲存更新並重新匯出", "complete")]
     : [resumeSubmit("儲存草稿", "draft", "secondary"), resumeSubmit("完成並產生檔案", "complete")];
