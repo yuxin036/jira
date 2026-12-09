@@ -69,6 +69,7 @@
   background: #183c2650;
 }
 .resume-quick-actions button { min-height: 38px; padding: 5px 3px; font-size: .875rem; }
+.resume-quick-actions .resume-delete-action { color: #9d2336; }
 .resume-card-info { padding: 14px 16px 16px; }
 .resume-card-info h2 {
   display: -webkit-box;

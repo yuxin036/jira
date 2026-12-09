@@ -309,8 +309,12 @@ function resumeCard(item) {
     paper.append(resumeElement("strong", item.type), resumeElement("i"), resumeElement("i"));
     thumbnail.append(paper);
     const quickActions = resumeGroup(
+      resumeButton("繼續編輯", () => editResume(item), "primary", 6),
+      resumeButton("預覽", () => showResumePreview(item), "secondary", 5),
       resumeButton("匯出 PDF", () => downloadResume(item, "pdf"), "secondary", 9),
-      resumeButton("繼續編輯", () => editResume(item), "primary", 6)
+      resumeButton("匯出 Word", () => downloadResume(item, "docx"), "secondary", 9),
+      resumeButton("複製", () => duplicateResume(item), "secondary", 7),
+      resumeButton("刪除", () => deleteResume(item), "secondary resume-delete-action", 8)
     );
     quickActions.classList.add("resume-quick-actions");
     const cover = resumeElement("div");
@@ -331,14 +335,6 @@ function resumeCard(item) {
       const valueCell = resumeElement("dd");
       valueCell.append(time);
       dates.append(resumeElement("dt", label), valueCell);
-    }
-    quickActions.append(
-      resumeButton("預覽", () => showResumePreview(item), "secondary", 5),
-      resumeButton("複製", () => duplicateResume(item), "secondary", 7),
-      resumeButton("刪除", () => deleteResume(item), "secondary", 8)
-    );
-    if (item.state === "complete") {
-      quickActions.append(resumeButton("下載 Word", () => downloadResume(item, "docx")));
     }
     info.append(dates);
     return card;
@@ -670,7 +666,7 @@ function deleteResume(record) {
 async function downloadResume(record, format) {
   try {
     const file = record.state === "draft"
-      ? resumePdf(record)
+      ? (format === "pdf" ? resumePdf(record) : resumeWord(record))
       : await resumeApi.download(resumeOwner, record, format);
     const url = URL.createObjectURL(file);
     const link = resumeElement("a");
