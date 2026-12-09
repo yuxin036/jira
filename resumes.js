@@ -81,34 +81,65 @@ async function changeResume(account, id, revision, replacement) {
 const demoResumes = [
   {
     id: "demo-frontend", title: "陳以安｜前端工程師履歷（範例）",
-    type: "履歷", style: "科技現代", category: "軟體科技", state: "complete",
-    sections: [
-      { label: "職涯摘要", text: "資管系應屆畢業生，熟悉 HTML、CSS 與 JavaScript，喜歡把複雜的操作流程整理成清楚易用的介面。" },
-      { label: "專案經驗", text: "校園活動查詢平台\n負責響應式活動列表、關鍵字搜尋與活動分類。邀請 8 位同學試用後，根據回饋改善手機版篩選流程。" },
-      { label: "技術能力", text: "HTML、CSS、JavaScript、Git、Figma" },
-      { label: "學歷", text: "晨光大學｜資訊管理學系" },
-    ],
+    purpose: "求職", type: "履歷", style: "科技現代", category: "軟體科技", state: "complete",
+    content: {
+      應徵職缺: "前端工程師",
+      專業技能: "HTML、CSS、JavaScript、Git、Figma；具響應式網頁開發與介面測試經驗。",
+      "相關經歷（校內外）": "校內｜開發校園活動查詢平台，負責手機版活動列表與搜尋。\n校外｜協助社區讀書會整理活動頁面，改善手機上的報名流程。",
+      姓名: "陳以安", 學歷: "晨光大學｜資訊管理學系", 聯絡資訊: "yi-an@example.com",
+      作品集: "校園活動查詢平台、社區讀書會活動頁（虛構作品）",
+    },
+    previousFields: { 職涯摘要: "相關經歷（校內外）", 專案經驗: "相關經歷（校內外）", 技術能力: "專業技能" },
   },
   {
     id: "demo-marketing", title: "林予晴｜行銷企劃履歷（草稿範例）",
-    type: "履歷", style: "簡約商務", category: "行銷企劃", state: "draft",
-    sections: [
-      { label: "個人簡介", text: "曾擔任校園市集宣傳組組長，對社群內容規劃與活動成效分析有興趣。" },
-      { label: "專案經歷", text: "為校園市集安排兩週宣傳排程，與設計組合作製作活動貼文，並整理報名來源供下一屆參考。" },
-      { label: "技能", text: "社群內容企劃、試算表資料整理、簡報製作" },
-      { label: "求職目標", text: "" },
-    ],
+    purpose: "求職", type: "履歷", style: "簡約商務", category: "行銷企劃", state: "draft",
+    content: {
+      應徵職缺: "社群行銷企劃助理",
+      專業技能: "社群內容企劃、試算表資料整理、簡報製作",
+      "相關經歷（校內外）": "校內｜擔任校園市集宣傳組組長，規劃兩週宣傳排程並追蹤報名來源。\n校外｜協助地方市集整理攤商介紹與活動貼文。",
+      姓名: "林予晴", 學歷: "晨光大學｜企業管理學系", 聯絡資訊: "yu-qing@example.com",
+      作品集: "",
+    },
+    previousFields: { 個人簡介: "相關經歷（校內外）", 專案經歷: "相關經歷（校內外）", 技能: "專業技能", 求職目標: "應徵職缺" },
   },
   {
-    id: "demo-story", title: "許書言｜產品助理求職自傳（草稿範例）",
-    type: "自傳", style: "創意設計", category: "產品管理", state: "draft",
-    sections: [
-      { label: "自我介紹", text: "我喜歡透過訪談找出流程中的問題，再與團隊一起規劃驗證方式。" },
-      { label: "相關經驗", text: "在校內借用系統專題負責整理使用情境，將訪談結果轉成操作流程和優先順序，讓團隊能先完成預約與取消功能。" },
-      { label: "申請動機", text: "" },
-    ],
+    id: "demo-story", title: "許書言｜資管研究所申請自傳（草稿範例）",
+    previousTitle: "許書言｜產品助理求職自傳（草稿範例）",
+    purpose: "升學", type: "自傳", style: "創意設計", category: "產品管理", state: "draft",
+    content: {
+      申請校系: "青禾大學｜資訊管理研究所", 本科校系: "晨光大學｜資訊管理學系", 姓名: "許書言",
+      專題經驗與個人貢獻: "在校內器材借用系統專題中，我訪談學生與管理人員，整理操作流程，並規劃預約與取消功能的測試情境。",
+      申請動機: "我想研究服務流程如何影響使用者完成任務的效率，將專題中的訪談經驗延伸到更完整的研究設計。",
+      讀書計劃: "",
+      特殊經驗與表現: "曾在校內專題成果展代表小組示範系統，並根據評審回饋補充異常情境測試。",
+    },
+    previousFields: { 自我介紹: "申請動機", 相關經驗: "專題經驗與個人貢獻" },
   },
 ];
+
+function updatedDemoResume(sample, existing, account) {
+  const { content, previousFields, previousTitle, ...metadata } = sample;
+  const sectionText = new Map(Object.entries(content).map(([label, text]) => [label, new Set(text ? [text] : [])]));
+  for (const { label, text } of existing?.sections ?? []) {
+    if (!text.trim()) continue;
+    const target = previousFields[label] ?? label;
+    if (!sectionText.has(target)) sectionText.set(target, new Set());
+    sectionText.get(target).add(text);
+  }
+  const now = new Date().toISOString();
+  const revision = crypto.randomUUID();
+  const record = {
+    ...metadata, ...existing, account, revision, updatedAt: now,
+    title: existing && existing.title !== previousTitle ? existing.title : metadata.title,
+    createdAt: existing?.createdAt ?? now,
+    sections: [...sectionText].map(([label, values]) => ({ label, text: [...values].join("\n\n") })),
+  };
+  if (record.state === "complete") {
+    record.archive = { revision, pdf: resumePdf(record), docx: resumeWord(record) };
+  }
+  return record;
+}
 
 async function initializeDemoResumes(account) {
   const connection = await openResumeDatabase();
@@ -119,23 +150,28 @@ async function initializeDemoResumes(account) {
     const key = "demo-resumes:" + account;
     const marker = settings.get(key);
     let failure;
-    marker.onsuccess = () => {
-      if (marker.result) return;
+    function saveSample(sample, existing) {
       try {
-        const now = new Date().toISOString();
-        for (const sample of demoResumes) {
-          const revision = crypto.randomUUID();
-          const record = { ...sample, account, revision, createdAt: now, updatedAt: now };
-          if (record.state === "complete") {
-            record.archive = { revision, pdf: resumePdf(record), docx: resumeWord(record) };
-          }
-          documents.add(record);
-        }
-        settings.add(true, key);
+        documents.put(updatedDemoResume(sample, existing, account));
       } catch (error) {
         failure = error;
         transaction.abort();
       }
+    }
+    marker.onsuccess = () => {
+      if (marker.result === 2) return;
+      for (const sample of demoResumes) {
+        if (marker.result) {
+          const request = documents.get([account, sample.id]);
+          request.onsuccess = () => {
+            if (request.result) saveSample(sample, request.result);
+          };
+        } else {
+          saveSample(sample);
+          if (failure) return;
+        }
+      }
+      settings.put(2, key);
     };
     transaction.oncomplete = () => resolve();
     transaction.onabort = () => reject(failure ?? transaction.error);
