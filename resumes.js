@@ -1,9 +1,14 @@
+const resumeFields = {
+  履歷: ["應徵職缺", "專業技能", "相關經歷（校內外）", "姓名", "學歷", "聯絡資訊", "作品集"],
+  自傳: ["申請校系", "本科校系", "姓名", "專題經驗與個人貢獻", "申請動機", "讀書計劃", "特殊經驗與表現"],
+};
+
 const resumeTemplates = [
-  { id: "business", title: "簡約商務履歷", type: "履歷", style: "簡約商務", category: "產品管理", labels: ["個人簡介", "工作與專案經歷", "技能", "學歷"] },
-  { id: "tech", title: "科技現代履歷", type: "履歷", style: "科技現代", category: "軟體科技", labels: ["職涯摘要", "專案經驗", "技術能力", "學歷"] },
-  { id: "creative", title: "創意設計履歷", type: "履歷", style: "創意設計", category: "設計創意", labels: ["關於我", "作品與設計經驗", "工具與技能", "學歷"] },
-  { id: "story", title: "簡約商務自傳", type: "自傳", style: "簡約商務", category: "其他職類", labels: ["自我介紹", "申請動機", "相關經驗", "職涯目標"] },
-  { id: "marketing", title: "創意設計自傳", type: "自傳", style: "創意設計", category: "行銷企劃", labels: ["個人背景", "企劃經驗", "申請動機", "未來展望"] },
+  { id: "business", title: "簡約商務履歷", type: "履歷", style: "簡約商務", category: "產品管理", labels: resumeFields.履歷 },
+  { id: "tech", title: "科技現代履歷", type: "履歷", style: "科技現代", category: "軟體科技", labels: resumeFields.履歷 },
+  { id: "creative", title: "創意設計履歷", type: "履歷", style: "創意設計", category: "設計創意", labels: resumeFields.履歷 },
+  { id: "story", title: "簡約商務自傳", type: "自傳", style: "簡約商務", category: "其他職類", labels: resumeFields.自傳 },
+  { id: "marketing", title: "創意設計自傳", type: "自傳", style: "創意設計", category: "行銷企劃", labels: resumeFields.自傳 },
 ];
 
 const resumeStyles = [...new Set(resumeTemplates.map(item => item.style))];
@@ -137,6 +142,19 @@ async function initializeDemoResumes(account) {
   });
 }
 
+function resumeDraftSections(template, imported) {
+  const aliases = template.type === "履歷"
+    ? { 目標職缺: "應徵職缺", 經歷: "相關經歷（校內外）", 個人貢獻: "相關經歷（校內外）" }
+    : { 經歷: "專題經驗與個人貢獻", 個人貢獻: "專題經驗與個人貢獻", 應徵動機: "申請動機", 讀書計畫: "讀書計劃" };
+  const sections = new Map(template.labels.map(label => [label, new Set()]));
+  for (const { label, text } of imported) {
+    const target = aliases[label] ?? label;
+    if (!sections.has(target)) sections.set(target, new Set());
+    if (text.trim()) sections.get(target).add(text);
+  }
+  return [...sections].map(([label, values]) => ({ label, text: [...values].join("\n\n") }));
+}
+
 const resumeApi = {
   async history(account) {
     const records = await resumeTransaction("readonly", store => store.index("account").getAll(account));
@@ -148,7 +166,7 @@ const resumeApi = {
     const record = {
       account, id: crypto.randomUUID(), revision: crypto.randomUUID(),
       title, purpose, type: template.type, style: template.style, category: template.category,
-      sections: [...template.labels.map(label => ({ label, text: "" })), ...imported],
+      sections: resumeDraftSections(template, imported),
       createdAt: now, updatedAt: now, state: "draft",
     };
     await resumeTransaction("readwrite", store => store.add(record));
@@ -512,11 +530,7 @@ function confirmResumeTemplate(item, choices = {}) {
   const title = resumeTitleInput(isSample ? item.title : "我的" + type);
   function templateForDocument() {
     const template = selectedTemplate();
-    const studySection = type === "履歷" ? "相關修課" : "讀書計畫";
-    const labels = purpose === "升學" && !imported.some(section => section.label === studySection)
-      ? [...template.labels, studySection]
-      : template.labels;
-    return { ...template, labels,
+    return { ...template,
       category: template.id === initialTemplate.id ? item?.category ?? template.category : template.category,
       style: template.id === initialTemplate.id ? item?.style ?? template.style : template.style,
     };
@@ -542,7 +556,7 @@ function confirmResumeTemplate(item, choices = {}) {
   function updateTemplateDetails() {
     const template = templateForDocument();
     summary.textContent = [template.title, template.style, template.category].join(" · ");
-    sections.textContent = "文件段落：" + [...template.labels, ...imported.map(section => section.label)].join("、");
+    sections.textContent = "文件段落：" + resumeDraftSections(template, imported).map(section => section.label).join("、");
     const saved = localTemplateFavorites().has(template.id);
     favorite.textContent = saved ? "取消收藏模板" : "收藏模板";
     favorite.setAttribute("aria-pressed", String(saved));
