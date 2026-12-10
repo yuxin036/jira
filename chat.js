@@ -4,7 +4,8 @@ const choices = chat.querySelector("#chat-options");
 const statusLine = chat.querySelector("#chat-status");
 let draftKey;
 let currentUser;
-let answers = [];
+let answers = {};
+let currentKey;
 
 const compose = chat.querySelector("#chat-compose");
 const input = chat.querySelector("#chat-input");
@@ -31,7 +32,7 @@ function sendAnswer(value) {
     return;
   }
   input.setCustomValidity("");
-  answers.push(value.trim());
+  answers[currentKey] = value.trim();
   input.value = "";
   statusLine.textContent = "";
   renderChat();
@@ -68,23 +69,42 @@ function experienceSample(data) {
   };
 }
 
-function chatSteps(data) {
+function chatSteps(data, legacy = false) {
   const study = data.purpose === "升學";
   const bio = data.document === "撰寫自傳";
   const targetLabel = study ? "申請校系" : "目標職缺";
   const steps = [
     ["purpose", 1, "這次想為什麼用途準備文件？", ["求職", "升學"], "用途"],
     ["document", 2, study ? "請確認要準備升學自傳。" : "請確認要準備求職履歷。", [study ? "撰寫自傳" : "製作履歷"], "文件"],
-    ["target", 3, study ? "你想申請哪個系所？" : "你想應徵什麼職缺？", study ? ["資訊管理研究所"] : ["系統分析師", "資料分析師"], targetLabel]
   ];
-  if (study && bio) steps.push(["format", 8, "校系有指定自傳格式或必寫內容嗎？", ["指定申請動機、專題經驗與讀書計畫", "未指定格式"], "校系要求"]);
+  if (!legacy) {
+    steps.push(["name", 4, "請輸入文件上要顯示的姓名。", [], "姓名"]);
+    if (study) steps.push(["school", 3, "你原本就讀哪所學校、哪個科系？", [], "本科校系"]);
+  }
+  steps.push(["target", 3, study ? "你想申請哪所學校、哪個系所？" : "你想應徵什麼職缺？", [], targetLabel]);
+  if (!legacy && !study) steps.push(
+    ["intro", 4, "請用兩三句介紹你的背景與求職方向。", [], "個人簡介"],
+    ["skills", 4, "你想列出哪些專業技能？", [], "專業技能"],
+    ["education", 4, "請填學校、科系、學位及就讀狀態。", [], "學歷"],
+    ["contact", 4, "希望如何聯絡你？展示時請使用虛構信箱。", [], "聯絡資訊"],
+    ["portfolio", 4, "有作品集連結嗎？若無可輸入「略過」。", [], "作品集"]
+  );
+  if (study && bio) steps.push(["format", 8, "校系有指定自傳段落嗎？", ["指定申請動機、專題經驗與讀書計畫", "未指定格式", "自行輸入指定段落"], "校系要求"]);
+  if (data.format === "自行輸入指定段落") {
+    steps.push(["headings", 8, "請依校系要求，每行輸入一個段落標題。", [], "指定段落"]);
+  }
   const sample = experienceSample(data);
   steps.push(["background", 4, sample.question, [sample.brief, sample.detail], "經歷"]);
   if (needsFollowUp(data)) {
     steps.push(["contribution", 5, sample.followUp, [sample.detail], "個人貢獻"]);
   }
   steps.push(["advice", 6, "建議先交代工作，再寫交付成果：「" + contributionText(data) + "」", ["採用建議", "保留原文"]]);
-  if (study && bio) {
+  if (data.format === "自行輸入指定段落") {
+    for (const heading of requiredHeadings(data)) {
+      if (heading === projectHeading(data)) continue;
+      steps.push(["section:" + heading, 4, "「" + heading + "」這段要寫什麼？", [], heading]);
+    }
+  } else if (study && bio) {
     steps.push(["motive", 4, "這段專題經歷如何影響你的申請動機？", ["我想深入研究資料品質如何影響分析結果。"], "申請動機"]);
     if (data.format === "未指定格式") {
       steps.push(["reflection", 4, "系所未指定格式。你想用哪個學習收穫收尾？", ["我學會先檢查原始資料，再解讀分析結果。"], "學習收穫"]);
@@ -101,6 +121,33 @@ function chatSteps(data) {
   return steps;
 }
 
+function requiredHeadings(data) {
+  return [...new Set((data.headings || "").split(/\r?\n/).map(value => value.trim()).filter(Boolean))];
+}
+
+function projectHeading(data) {
+  return requiredHeadings(data).find(label => /專題|個人貢獻|專案經驗/.test(label));
+}
+
+function documentSections(data) {
+  const contribution = data.revision || (data.advice === "採用建議" ? contributionText(data) : data.contribution || data.background);
+  const experience = [needsFollowUp(data) ? data.background : "", contribution].filter(Boolean).join("\n");
+  const rows = data.purpose === "求職" ? [
+    ["姓名", data.name], ["應徵職缺", data.target], ["個人簡介", data.intro],
+    ["專業技能", data.skills], ["相關經歷（校內外）", experience], ["學歷", data.education],
+    ["聯絡資訊", data.contact], ["作品集", data.portfolio === "略過" ? "" : data.portfolio]
+  ] : [["姓名", data.name], ["本科校系", data.school], ["申請校系", data.target]];
+  if (data.purpose === "升學") {
+    if (data.headings) {
+      rows.push(...requiredHeadings(data).map(label => [label, label === projectHeading(data) ? experience : data["section:" + label]]));
+    } else {
+      rows.push(["申請動機", data.motive], ["專題經驗", experience],
+        data.plan ? ["讀書計畫", data.plan] : ["學習收穫", data.reflection]);
+    }
+  }
+  return rows.map(([label, text]) => ({ label, text }));
+}
+
 function bubble(speaker, message, student = false) {
   const item = document.createElement("p");
   const label = document.createElement("small");
@@ -113,7 +160,15 @@ function bubble(speaker, message, student = false) {
 function savedChat() {
   try {
     const value = JSON.parse(localStorage.getItem(draftKey));
-    return Array.isArray(value) && value.length ? value : null;
+    if (value?.version === 2) return value.answers;
+    if (!Array.isArray(value) || !value.length) return null;
+    const previous = {};
+    for (const [index, answer] of value.entries()) {
+      const step = chatSteps(previous, true)[index];
+      if (!step) break;
+      previous[step[0]] = answer;
+    }
+    return previous;
   } catch { return null; }
 }
 
@@ -128,11 +183,11 @@ function renderChat() {
   let steps = chatSteps(data);
   while (index < steps.length) {
     const [key, number, question, options, field] = steps[index];
-    bubble("CareerCraft AI  [N03-" + number + "]", question);
-    const answer = answers[index];
+    bubble("草履蟲  [N03-" + number + "]", question);
+    const answer = answers[key];
     const selection = selectionSteps.has(key);
     if (typeof answer !== "string" || !answer.trim() || (selection && !options.includes(answer))) {
-      answers.length = index;
+      currentKey = key;
       currentOptions = selection ? options : null;
       input.placeholder = selection ? "輸入選項，例如「" + options[0] + "」" : "輸入或貼上你的回答";
       if (selection) {
@@ -164,16 +219,23 @@ function renderChat() {
   compose.hidden = done;
   if (done) {
     if (data.template) {
-      const sections = [["申請動機", data.motive], ["專題經驗", facts.get("個人貢獻")],
-        data.plan ? ["讀書計畫", data.plan] : ["學習收穫", data.reflection]];
       const bullet = data.template === "條列重點";
-      const preview = sections.map(([label, value]) => bullet ? "• " + label + "｜" + value : label + "\n" + value);
+      const preview = documentSections(data).map(({label, text}) => bullet ? "• " + label + "｜" + text : label + "\n" + text);
       bubble(data.target + " · " + data.template + "自傳預覽  [N03-10]", preview.join(bullet ? "\n" : "\n\n"));
-    } else bubble("CareerCraft AI", "資料已確認，可交給後續文件製作模組。");
+    } else bubble("草履蟲", "資料已確認，可交給後續文件製作模組。");
+    const bioType = data.purpose === "升學" ? "自傳" : "履歷";
+    const makeDocument = document.createElement("button");
+    makeDocument.className = "secondary";
+    makeDocument.textContent = "帶入我的履歷";
+    makeDocument.onclick = () => openResumesWithSections(
+      documentSections(data),
+      { purpose: data.purpose, type: bioType, sectionLabels: documentSections(data).map(section => section.label) }
+    );
+    choices.append(makeDocument);
     const restart = document.createElement("button");
     restart.className = "primary";
     restart.textContent = "建立新對話";
-    restart.onclick = () => { answers = []; statusLine.textContent = ""; renderChat(); };
+    restart.onclick = () => { answers = {}; statusLine.textContent = ""; renderChat(); };
     choices.append(restart);
   }
   const list = chat.querySelector("#chat-facts");
@@ -194,44 +256,49 @@ function renderChat() {
 }
 
 function openChat(emailAddress) {
-  if (currentUser !== emailAddress) answers = [];
+  if (currentUser !== emailAddress) answers = {};
   currentUser = emailAddress;
   draftKey = "careerCraft.chat.draft:" + currentUser;
   statusLine.textContent = "";
   chat.querySelector("#chat-input").value = "";
-  showWorkspacePage(true);
+  showWorkspacePage("chat");
   document.querySelector("#chat-title").focus();
   renderChat();
 }
-function showWorkspacePage(inChat) {
-  chat.hidden = !inChat;
-  document.querySelector(".content > .inner").hidden = inChat;
+function showWorkspacePage(page = "home") {
+  chat.hidden = page !== "chat";
+  document.querySelector("#resumes").hidden = page !== "resumes";
+  document.querySelector("#resume-editor").hidden = page !== "resume-editor";
+  if (page !== "resume-editor") document.querySelector("#resume-editor-body").replaceChildren();
+  document.querySelector(".content > .inner").hidden = page !== "home";
   const homeNav = document.querySelector("#home-nav");
   const chatNav = document.querySelector('nav [data-module="AI 對談"]');
-  for (const item of [homeNav, chatNav]) {
-    const selected = item === (inChat ? chatNav : homeNav);
+  const resumesNav = document.querySelector("#resumes-nav");
+  const activeNav = { home: homeNav, chat: chatNav, resumes: resumesNav, "resume-editor": resumesNav }[page];
+  for (const item of [homeNav, chatNav, resumesNav]) {
+    const selected = item === activeNav;
     item.classList.toggle("active", selected);
     if (selected) item.setAttribute("aria-current", "page");
     else item.removeAttribute("aria-current");
   }
-  document.querySelector(".breadcrumb strong").textContent = inChat ? "AI 對談" : "探索靈感";
+  document.querySelector(".breadcrumb strong").textContent = { home: "探索靈感", chat: "AI 對談", resumes: "我的履歷", "resume-editor": "我的履歷 / 編輯文件" }[page];
 }
 
 function returnHome() {
-  showWorkspacePage(false);
+  showWorkspacePage();
   document.querySelector("#home-title").focus();
 }
 chat.querySelector("#chat-close").onclick = returnHome;
 document.querySelector("#home-nav").onclick = returnHome;
 chat.querySelector("#chat-save").onclick = () => {
   try {
-    localStorage.setItem(draftKey, JSON.stringify(answers));
+    localStorage.setItem(draftKey, JSON.stringify({ version: 2, answers }));
     chat.querySelector("#chat-resume").hidden = false;
     statusLine.textContent = "已儲存，可在此瀏覽器繼續。";
   } catch { statusLine.textContent = "此瀏覽器無法儲存進度。"; }
 };
 chat.querySelector("#chat-resume").onclick = () => {
-  answers = savedChat() || [];
+  answers = savedChat() || {};
   chat.querySelector("#chat-input").value = "";
   renderChat();
   statusLine.textContent = "已載入上次儲存的對話。";
