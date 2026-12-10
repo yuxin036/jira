@@ -3,16 +3,20 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>CareerCraft AI｜求職履歷自傳生成器</title>
+  <title>草履蟲｜求職履歷自傳生成器</title>
+  <link rel="icon" type="image/png" href="logo.png">
   <link rel="stylesheet" href="homepage.css">
   <link rel="stylesheet" href="chat.css">
+  <link rel="stylesheet" href="resumes.css">
   <script src="chat.js" defer></script>
+  <script src="resume-files.js" defer></script>
+  <script src="resumes.js" defer></script>
   <script src="homepage.js" defer></script>
 </head>
 <body>
   <main id="login" class="login">
     <section class="intro" aria-labelledby="intro-title">
-      <div class="brand"><b>C</b> CareerCraft AI</div>
+      <div class="brand"><img src="logo.png" width="42" height="42" alt=""> 草履蟲</div>
       <div class="intro-copy">
         <p>為你的職涯，打造最好的開場</p>
         <h1 id="intro-title">讓每一份經歷，<br>成為你的求職優勢。</h1>
@@ -74,12 +78,12 @@
   </main>
   <div id="workspace" class="workspace" hidden>
     <aside class="sidebar">
-      <div class="brand"><b>C</b> CareerCraft AI</div>
+      <div class="brand"><img src="logo.png" width="42" height="42" alt=""> 草履蟲</div>
       <nav aria-label="工作空間">
         <p class="sidebar-caption">你的職涯，從這裡開始</p>
         <button id="home-nav" type="button" class="active" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v10h-6v-6H9v6H3Z"/></svg>探索靈感</button>
         <button type="button" data-module="AI 對談"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2c1.5 6 4 8.5 10 10-6 1.5-8.5 4-10 10-1.5-6-4-8.5-10-10 6-1.5 8.5-4 10-10Z"/></svg>AI 對談 <small class="sidebar-ai" aria-hidden="true">AI</small></button>
-        <button type="button" data-module="歷史紀錄"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4v5h5M3.4 9a9 9 0 1 1 .8 8M12 7v5l3 2"/></svg>歷史紀錄</button>
+        <button type="button" id="resumes-nav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4v5h5M3.4 9a9 9 0 1 1 .8 8M12 7v5l3 2"/></svg>我的履歷</button>
         <button type="button" data-module="個人帳戶"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 21a8 8 0 0 1 16 0"/></svg>個人帳戶</button>
       </nav>
       <div class="sidebar-card">
@@ -143,7 +147,6 @@
             <button type="button" data-filter="all" aria-pressed="true">全部作品</button>
             <button type="button" data-filter="履歷" aria-pressed="false">履歷</button>
             <button type="button" data-filter="自傳" aria-pressed="false">自傳</button>
-            <button type="button" data-filter="favorites" aria-pressed="false">我的收藏</button>
           </div>
           <div class="category-filters" role="group" aria-label="職類">
             <button type="button" data-category="all" aria-pressed="true">全部</button>
@@ -157,8 +160,44 @@
           <p id="examples-empty" role="status" hidden>目前沒有符合此篩選條件的作品。</p>
         </section>
       </div>
+      <section hidden id="resumes" class="inner" aria-labelledby="resumes-title">
+        <header class="resumes-heading">
+          <div><h1 id="resumes-title" tabindex="-1">我的履歷 <small class="note resume-number" aria-hidden="true">[N04]</small></h1><p>管理履歷、自傳、草稿與收藏。</p></div>
+          <button type="button" class="primary" id="resumes-new">從模板建立 <small class="note resume-number" aria-hidden="true">[N04-4]</small></button>
+        </header>
+        <div class="filters" role="group" aria-label="我的履歷分類">
+          <button type="button" data-resume-view="history" aria-pressed="true">歷史紀錄 <small class="note resume-number" aria-hidden="true">[N04-1]</small></button>
+          <button type="button" data-resume-view="favorites" aria-pressed="false">我的收藏 <small class="note resume-number" aria-hidden="true">[N04-3]</small></button>
+        </div>
+        <div id="resume-type" class="category-filters" role="group" aria-label="文件類型">
+          <button type="button" data-value="" aria-pressed="true">全部類型</button>
+          <button type="button" data-value="履歷" aria-pressed="false">履歷</button>
+          <button type="button" data-value="自傳" aria-pressed="false">自傳</button>
+        </div>
+        <div id="resume-category" class="category-filters" role="group" aria-label="職類">
+          <button type="button" data-value="" aria-pressed="true">全部職類</button>
+        </div>
+        <div class="resumes-filters">
+          <label><span>搜尋 <small class="note resume-number" aria-hidden="true">[N04-2]</small></span><input id="resume-search" type="search" placeholder="輸入名稱或職務"></label>
+          <label>風格<select id="resume-style"><option value="">全部風格</option></select></label>
+          <label id="resume-state-label">狀態<select id="resume-state"><option value="">全部狀態</option><option value="draft">草稿</option><option value="complete">已完成</option></select></label>
+        </div>
+        <p id="resume-status" role="status"></p>
+        <div id="resume-list" class="resume-list"></div>
+        <dialog id="resume-dialog" aria-labelledby="resume-dialog-title">
+          <header class="resumes-heading"><h2 id="resume-dialog-title"></h2><button type="button" class="secondary" id="resume-close">關閉</button></header>
+          <div id="resume-dialog-body"></div>
+        </dialog>
+      </section>
+      <section hidden id="resume-editor" class="inner" aria-labelledby="resume-editor-title">
+        <header class="resumes-heading">
+          <div><h1 id="resume-editor-title" tabindex="-1">編輯履歷模板 <small class="note resume-number" aria-hidden="true">[N04-6]</small></h1><p id="resume-editor-name"></p></div>
+          <button type="button" class="secondary" id="resume-editor-back">返回我的履歷</button>
+        </header>
+        <div id="resume-editor-body"></div>
+      </section>
       <section hidden id="chat" aria-labelledby="chat-title">
-        <header class="chat-bar"><div><small>CareerCraft AI</small><h1 id="chat-title" tabindex="-1">AI 對談</h1></div><button class="secondary" id="chat-close">返回首頁</button></header>
+        <header class="chat-bar"><div><small>草履蟲</small><h1 id="chat-title" tabindex="-1">AI 對談</h1></div><button class="secondary" id="chat-close">返回首頁</button></header>
         <div class="chat-layout">
           <section class="chat-main" aria-label="引導對談">
             <div id="chat-log" role="log" aria-label="對話紀錄"><div id="chat-options" role="group" aria-label="對話選項"></div></div>
