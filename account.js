@@ -176,7 +176,7 @@ function renderUsage() {
 document.querySelector("#account-nav").onclick = openAccountPage;
 document.querySelector(".sidebar .account").onclick = openAccountPage;
 function estimateGeneration(template, source) {
-  return 240 + 45 * template.labels.length + estimateTextTokens(source);
+  return template.generationBase + 45 * template.labels.length + estimateTextTokens(source);
 }
 
 function recordGeneratedUsage(address, template, source, draft) {
@@ -184,7 +184,8 @@ function recordGeneratedUsage(address, template, source, draft) {
   const day = usageDate();
   const previous = usage[day] || { input: 0, output: 0, requests: 0 };
   const completed = draft !== null;
-  const input = completed ? estimateTextTokens(source) : 0;
+  const estimate = estimateGeneration(template, source);
+  const input = completed ? estimate : 0;
   const output = completed ? estimateTextTokens(draft) : 0;
   const generations = previous.generations || [];
   usage[day] = {
@@ -195,7 +196,7 @@ function recordGeneratedUsage(address, template, source, draft) {
     generations: [...generations, {
       type: template.type,
       template: template.title,
-      estimate: estimateGeneration(template, source),
+      estimate,
       used: completed ? input + output : null,
       status: completed ? "完成" : "失敗"
     }]
