@@ -11,6 +11,8 @@
   <script src="chat.js" defer></script>
   <script src="resume-files.js" defer></script>
   <script src="resumes.js" defer></script>
+  <link rel="stylesheet" href="account.css">
+  <script src="account.js" defer></script>
   <script src="homepage.js" defer></script>
 </head>
 <body>
@@ -84,14 +86,14 @@
         <button id="home-nav" type="button" class="active" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v10h-6v-6H9v6H3Z"/></svg>探索靈感</button>
         <button type="button" data-module="AI 對談"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2c1.5 6 4 8.5 10 10-6 1.5-8.5 4-10 10-1.5-6-4-8.5-10-10 6-1.5 8.5-4 10-10Z"/></svg>AI 對談 <small class="sidebar-ai" aria-hidden="true">AI</small></button>
         <button type="button" id="resumes-nav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4v5h5M3.4 9a9 9 0 1 1 .8 8M12 7v5l3 2"/></svg>我的履歷</button>
-        <button type="button" data-module="個人帳戶"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 21a8 8 0 0 1 16 0"/></svg>個人帳戶</button>
+        <button type="button" id="account-nav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 21a8 8 0 0 1 16 0"/></svg>個人帳戶</button>
       </nav>
       <div class="sidebar-card">
         <strong><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2c1.5 6 4 8.5 10 10-6 1.5-8.5 4-10 10-1.5-6-4-8.5-10-10 6-1.5 8.5-4 10-10Z"/></svg>讓下一步，更有方向</strong>
         <p>把你的經歷，變成被看見的機會。</p>
         <button type="button" class="secondary" data-module="AI 對談">開始打造履歷 <span aria-hidden="true">→</span></button>
       </div>
-      <div class="account"><b id="account-initial" aria-hidden="true">展</b><span><strong id="account-name">展示學生</strong><br><small>本機體驗帳戶</small></span></div>
+      <button type="button" class="account" aria-controls="profile"><b id="account-initial" aria-hidden="true">展</b><span><strong id="account-name">展示學生</strong><br><small>本機體驗帳戶</small></span></button>
     </aside>
     <main class="content">
       <header class="topbar">
@@ -102,14 +104,14 @@
               <svg class="token-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true" focusable="false">
                 <path d="M13 2 4 14h7l-1 8 10-12h-7l1-8z" />
               </svg>
-              <span>本月剩餘 <strong>73,540</strong></span>
+              <span>本月剩餘 <strong data-use="remaining">73,540</strong></span>
               <span class="token-chevron" aria-hidden="true"></span>
             </summary>
             <div class="token-panel">
               <h2>Token 快速摘要 <small class="note">[N02-1]</small></h2>
-              <p>已使用 26,460 / 100,000</p>
-              <progress value="26460" max="100000" aria-label="本月 Token 使用量">26.46%</progress>
-              <p>Demo 資料 · 7 月 1 日重設</p>
+              <p>已使用 <span data-use="used">26,460</span> / <span data-use="quota">100,000</span></p>
+              <progress data-usage-progress value="26460" max="100000" aria-label="本月 Token 使用量">26.46%</progress>
+              <p>雛型用量 · <span data-usage-reset></span>重設</p>
               <button id="token-full-usage" class="secondary full" type="button">查看完整用量</button>
             </div>
           </details>
@@ -160,6 +162,102 @@
           <p id="examples-empty" role="status" hidden>目前沒有符合此篩選條件的作品。</p>
         </section>
       </div>
+      <section hidden id="profile" class="inner account-page" aria-labelledby="profile-title">
+        <header class="account-page-head">
+          <div><h1 id="profile-title" tabindex="-1">個人帳戶</h1><p>管理個人資料與隱私設定。</p></div>
+        </header>
+        <form id="profile-form" class="profile-form">
+          <section class="account-card" aria-labelledby="profile-basics">
+            <div class="profile-card-head"><span class="profile-avatar" aria-hidden="true"></span><div><h2 id="profile-basics">基本資料</h2><p>更新你的帳戶顯示資料。</p></div></div>
+            <div class="profile-fields">
+              <div><label for="profile-name">姓名</label><input id="profile-name" name="displayName" maxlength="60" required></div>
+              <div><label for="profile-email">登入電子郵件</label><input id="profile-email" name="loginEmail" type="email" readonly></div>
+              <div><label for="profile-phone">聯絡電話</label><input id="profile-phone" name="phone" type="tel" maxlength="30" autocomplete="off"></div>
+              <div><label for="profile-school">學校／系所</label><input id="profile-school" name="school" maxlength="100" autocomplete="off"></div>
+            </div>
+          </section>
+          <section class="account-card" aria-labelledby="profile-privacy">
+            <h2 id="profile-privacy">隱私設定</h2>
+            <div class="profile-setting">
+              <input type="checkbox" id="profile-store-details" name="storeDetails" aria-describedby="profile-details-help">
+              <div><label for="profile-store-details">儲存選填個人資料</label><p id="profile-details-help">允許在此瀏覽器保留電話及學校／系所。關閉並儲存時會清除這兩個欄位。</p></div>
+            </div>
+            <div class="profile-setting">
+              <input type="checkbox" id="profile-store-draft" name="storeDraft" aria-describedby="profile-draft-help">
+              <div><label for="profile-store-draft">允許儲存 AI 對談草稿</label><p id="profile-draft-help">關閉後暫停儲存及載入。重新開啟可繼續使用原先儲存的草稿。</p></div>
+            </div>
+          </section>
+          <div class="profile-actions">
+            <button class="primary" type="submit">儲存變更</button>
+            <button class="secondary" type="button" data-profile-reset>取消修改</button>
+            <p id="profile-status" role="status"></p>
+          </div>
+        </form>
+        <section id="usage" class="account-page" aria-labelledby="usage-title">
+          <header class="account-page-head">
+            <div><h2 id="usage-title" tabindex="-1">AI Token 使用概況</h2><p>檢視文件生成的預估與模擬實際 Token 用量。</p></div>
+          </header>
+          <section class="account-card usage-quota-summary" aria-label="本月 Token 額度">
+            <p>已使用 <span data-use="used"></span> / <span data-use="quota"></span></p>
+            <progress class="usage-progress" data-usage-progress max="100000" aria-label="本月 Token 使用量"></progress>
+            <p>雛型用量・<span data-usage-reset></span>重設</p>
+          </section>
+          <section class="account-card usage-filters" aria-label="生成用量篩選">
+            <strong>統計篩選</strong>
+            <label for="usage-range">日期範圍</label>
+            <select id="usage-range"><option value="1">今天</option><option value="7">最近7天</option><option value="30" selected>最近30天</option><option value="90">最近90天</option><option value="custom">自訂區間</option></select>
+            <label for="usage-type">文件類型</label>
+            <select id="usage-type"><option value="">所有文件</option><option>履歷</option><option>自傳</option></select>
+            <div id="usage-custom-dates" class="usage-filters" hidden>
+              <label for="usage-start">開始日期</label><input id="usage-start" type="date">
+              <label for="usage-end">結束日期</label><input id="usage-end" type="date">
+            </div>
+          </section>
+          <div class="usage-metrics">
+            <section class="account-card">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18M7 15l4-4 4 2 6-7"/></svg>
+              <h3>實際使用 Token 總量</h3>
+              <strong id="usage-total-used"></strong>
+              <p>僅計算成功的模擬用量</p>
+            </section>
+            <section class="account-card">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1.5l2.8 7.7 7.7 2.8-7.7 2.8-2.8 7.7-2.8-7.7L1.5 12l7.7-2.8Z"/></svg>
+              <h3>生成次數</h3>
+              <strong id="usage-generation-count"></strong>
+              <p id="usage-outcomes"></p>
+            </section>
+            <section class="account-card" aria-labelledby="generation-types-title">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2h9l5 5v15H5ZM14 2v6h5M9 12h6M9 16h6"/></svg>
+              <h3 id="generation-types-title">生成文件類型</h3>
+              <p>成功生成的文件分布</p>
+              <div id="generation-donut" class="generation-donut" aria-hidden="true">
+                <div><strong id="generation-doc-count"></strong><small>份文件</small></div>
+              </div>
+              <div class="generation-type"><span class="generation-key"><i></i>履歷</span><strong id="generation-resume-percent"></strong></div>
+              <div class="generation-type"><span class="generation-key generation-bio"><i></i>自傳</span><strong id="generation-bio-percent"></strong></div>
+              <p id="generation-donut-empty" hidden>此篩選範圍內尚無成功生成紀錄。</p>
+            </section>
+          </div>
+          <section class="account-card" aria-labelledby="generation-trend-title">
+            <div class="generation-chart-head">
+              <div><h3 id="generation-trend-title">每日 Token 趨勢</h3><p id="generation-trend-range"></p></div>
+              <span class="generation-key"><i></i>實際 Tokens</span>
+            </div>
+            <svg id="generation-trend" viewBox="0 0 680 218" role="img" aria-labelledby="generation-trend-label"></svg>
+            <p id="generation-trend-empty" hidden>此篩選範圍內尚無成功生成紀錄。</p>
+          </section>
+          <section class="account-card" aria-labelledby="usage-generation-title">
+            <h3 id="usage-generation-title">生成用量明細</h3>
+            <p id="usage-generation-summary" role="status"></p>
+            <div class="usage-table-wrap">
+              <table class="usage-table">
+                <thead><tr><th scope="col">日期</th><th scope="col">文件類型</th><th scope="col">模板</th><th scope="col">預估 Token</th><th scope="col">實際 Token</th><th scope="col">生成狀態</th></tr></thead>
+                <tbody id="usage-generation-rows"></tbody>
+              </table>
+            </div>
+          </section>
+        </section>
+      </section>
       <section hidden id="resumes" class="inner" aria-labelledby="resumes-title">
         <header class="resumes-heading">
           <div><h1 id="resumes-title" tabindex="-1">我的履歷 <small class="note resume-number" aria-hidden="true">[N04]</small></h1><p>管理履歷、自傳、草稿與收藏。</p></div>

@@ -577,7 +577,17 @@ function confirmResumeTemplate(item, choices = {}) {
   const form = resumeForm(async () => {
     const name = title.value.trim();
     if (!name) throw new Error("請輸入文件名稱。");
-    const record = await resumeApi.generate(account, templateForDocument(), name, purpose, imported);
+    const template = templateForDocument();
+    const source = imported.map(section => section.text).join("\n");
+    let record;
+    try {
+      record = await resumeApi.generate(account, template, name, purpose, imported);
+    } catch (error) {
+      recordGeneratedUsage(account, template, source, null);
+      throw error;
+    }
+    const draft = record.sections.map(section => section.text).join("\n");
+    recordGeneratedUsage(account, template, source, draft);
     resumeSeed = [];
     setResumeView("history", true);
     refreshResumeHistory().catch(() => resumeMessage("已建立草稿，重新開啟頁面即可更新清單。"));
@@ -586,6 +596,7 @@ function confirmResumeTemplate(item, choices = {}) {
   });
   const summary = resumeElement("p");
   const sections = resumeElement("p");
+  const estimate = resumeElement("p");
   const favorite = resumeButton("收藏模板", () => {
     toggleResumeFavorite(selectedTemplate());
     updateTemplateDetails();
@@ -593,6 +604,7 @@ function confirmResumeTemplate(item, choices = {}) {
   function updateTemplateDetails() {
     const template = templateForDocument();
     summary.textContent = [template.title, template.style, template.category].join(" · ");
+    estimate.textContent = "本次生成預估 " + accountNumber.format(estimateGeneration(template, imported.map(section => section.text).join("\n"))) + " Tokens";
     sections.textContent = "文件段落：" + resumeDraftSections(template, imported).map(section => section.label).join("、");
     const saved = localTemplateFavorites().has(template.id);
     favorite.textContent = saved ? "取消收藏模板" : "收藏模板";
@@ -619,7 +631,7 @@ function confirmResumeTemplate(item, choices = {}) {
   else choicesRow.append(purposeChoices, typeChoices);
   updateTemplateDetails();
   form.prepend(resumeField("選擇模板", selection), favorite, summary,
-    ...(isSample ? [resumeElement("blockquote", item.text)] : []), sections, choicesRow, resumeField("文件名稱", title));
+    ...(isSample ? [resumeElement("blockquote", item.text)] : []), sections, estimate, choicesRow, resumeField("文件名稱", title));
   form.append(resumeGroup(resumeSubmit("確認模板並生成草稿")));
   resumeModal(isSample ? item.title : "確認模板", form, 4);
 }

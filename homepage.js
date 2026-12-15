@@ -144,8 +144,8 @@ function showAccount(account) {
   activeAccount = account;
   favoritesKey = account.email === demoAccount.email ? demoFavoritesKey : accountKey(account.email) + ":favorites";
   favorites = readFavorites();
-  document.querySelector("#account-name").textContent = account.name;
-  document.querySelector("#account-initial").textContent = Array.from(account.name)[0];
+  updateAccountIdentity(account);
+  renderUsage();
   renderExamples();
 }
 
@@ -338,19 +338,12 @@ document.addEventListener("keydown", (event) => {
 });
 document.querySelector("#token-full-usage").addEventListener("click", () => {
   tokens.open = false;
-  tokenSummary.focus();
-  showDetails("Token 用量與額度", "本月累計 26,460 / 100,000 Tokens\n輸入 18,240 · 輸出 8,220\n剩餘額度 73,540 Tokens\n\n以上為示範資料。");
+  openAccountUsage();
 });
 document.querySelector("#resumes-nav").onclick = () => openResumes();
 for (const button of document.querySelectorAll("[data-module]")) {
   button.addEventListener("click", () => {
-    const module = button.dataset.module;
-    if (module === "AI 對談") {
-      openChat(activeAccount.email);
-      return;
-    }
-    const text = activeAccount.name + "\n" + activeAccount.email + "\n本機體驗帳戶";
-    showDetails(module, text);
+    openChat(activeAccount.email);
   });
 }
 for (const button of filters) {
