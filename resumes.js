@@ -641,8 +641,7 @@ function confirmResumeTemplate(item, choices = {}) {
       const paper = resumeElement("span");
       paper.append(resumeElement("strong", template.type), resumeElement("i"), resumeElement("i"), resumeElement("i"));
       preview.append(paper);
-      const cost = resumeElement("small", "預估 " + accountNumber.format(estimateGeneration(styled, source)) + " Tokens");
-      face.append(preview, resumeElement("strong", template.title), resumeElement("small", resumeLayouts[format.layout]), cost);
+      face.append(preview, resumeElement("strong", template.title), resumeElement("small", resumeLayouts[format.layout]));
       const card = resumeElement("label");
       card.append(radio, face);
       return card;
