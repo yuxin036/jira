@@ -36,6 +36,8 @@ function sendAnswer(value) {
   input.value = "";
   statusLine.textContent = "";
   renderChat();
+  const reply = chatLog.querySelector("p:not(.student):last-of-type");
+  recordPrototypeUsage(currentUser, value, reply?.lastChild?.textContent || "");
   if (!compose.hidden) input.focus();
   else choices.querySelector("button")?.focus();
 }
@@ -158,6 +160,7 @@ function bubble(speaker, message, student = false) {
 }
 
 function savedChat() {
+  if (!canStoreChatDraft(currentUser)) return null;
   try {
     const value = JSON.parse(localStorage.getItem(draftKey));
     if (value?.version === 2) return value.answers;
@@ -249,7 +252,8 @@ function renderChat() {
   }
   chat.querySelector("#chat-stage").textContent = done ? "已完成資料確認" : "已回答 " + index + " 題";
   chat.querySelector("#chat-progress").value = 100 * index / steps.length;
-  chat.querySelector("#chat-save").disabled = !index;
+  chat.querySelector("#chat-save").disabled = !index || !canStoreChatDraft(currentUser);
+  chat.querySelector("#chat-save").title = canStoreChatDraft(currentUser) ? "" : "請在個人帳戶開啟對談草稿儲存";
   chat.querySelector("#chat-resume").hidden = !savedChat();
   chatLog.append(choices);
   chatLog.scrollTop = chatLog.scrollHeight;
@@ -267,6 +271,7 @@ function openChat(emailAddress) {
 }
 function showWorkspacePage(page = "home") {
   chat.hidden = page !== "chat";
+  profilePage.hidden = page !== "profile";
   document.querySelector("#resumes").hidden = page !== "resumes";
   document.querySelector("#resume-editor").hidden = page !== "resume-editor";
   if (page !== "resume-editor") document.querySelector("#resume-editor-body").replaceChildren();
@@ -274,14 +279,15 @@ function showWorkspacePage(page = "home") {
   const homeNav = document.querySelector("#home-nav");
   const chatNav = document.querySelector('nav [data-module="AI 對談"]');
   const resumesNav = document.querySelector("#resumes-nav");
-  const activeNav = { home: homeNav, chat: chatNav, resumes: resumesNav, "resume-editor": resumesNav }[page];
-  for (const item of [homeNav, chatNav, resumesNav]) {
+  const accountNav = document.querySelector("#account-nav");
+  const activeNav = { home: homeNav, chat: chatNav, resumes: resumesNav, "resume-editor": resumesNav, profile: accountNav }[page];
+  for (const item of [homeNav, chatNav, resumesNav, accountNav]) {
     const selected = item === activeNav;
     item.classList.toggle("active", selected);
     if (selected) item.setAttribute("aria-current", "page");
     else item.removeAttribute("aria-current");
   }
-  document.querySelector(".breadcrumb strong").textContent = { home: "探索靈感", chat: "AI 對談", resumes: "我的履歷", "resume-editor": "我的履歷 / 編輯文件" }[page];
+  document.querySelector(".breadcrumb strong").textContent = { home: "探索靈感", chat: "AI 對談", resumes: "我的履歷", "resume-editor": "我的履歷 / 編輯文件", profile: "個人帳戶" }[page];
 }
 
 function returnHome() {
@@ -291,6 +297,7 @@ function returnHome() {
 chat.querySelector("#chat-close").onclick = returnHome;
 document.querySelector("#home-nav").onclick = returnHome;
 chat.querySelector("#chat-save").onclick = () => {
+  if (!canStoreChatDraft(currentUser)) return;
   try {
     localStorage.setItem(draftKey, JSON.stringify({ version: 2, answers }));
     chat.querySelector("#chat-resume").hidden = false;

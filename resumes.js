@@ -11,6 +11,12 @@ const resumeTemplates = [
   { id: "marketing", title: "創意設計自傳", type: "自傳", style: "創意設計", category: "行銷企劃", labels: resumeFields.自傳 },
 ];
 
+const resumeTemplateDesigns = {
+  "簡約商務": { layout: "classic", font: "sans", generationBase: 240 },
+  "科技現代": { layout: "compact", font: "sans", generationBase: 300 },
+  "創意設計": { layout: "centered", font: "serif", generationBase: 370 },
+};
+
 const resumeStyles = [...new Set(resumeTemplates.map(item => item.style))];
 const resumeCategories = ["設計創意", "軟體科技", "行銷企劃", "產品管理", "其他職類"];
 let resumeDatabase;
@@ -203,6 +209,7 @@ const resumeApi = {
       account, id: crypto.randomUUID(), revision: crypto.randomUUID(),
       title, purpose, type: template.type, style: template.style, category: template.category,
       sections: resumeDraftSections(template, imported),
+      format: resumeFormatting(template),
       createdAt: now, updatedAt: now, state: "draft",
     };
     await resumeTransaction("readwrite", store => store.add(record));
@@ -555,29 +562,38 @@ function confirmResumeTemplate(item, choices = {}) {
   ) ?? resumeTemplates.find(candidate => candidate.type === item.type) : item ?? resumeTemplates[0];
   let purpose = choices.purpose ?? "求職";
   let type = choices.type ?? initialTemplate.type;
-  const selection = resumeElement("select");
-  const selectedTemplate = () => resumeTemplates.find(template => template.id === selection.value);
-  function filterTemplates(preferredId) {
-    const matching = resumeTemplates.filter(template => template.type === type);
-    selection.replaceChildren(...matching.map(template => new Option(template.title, template.id)));
-    if (matching.some(template => template.id === preferredId)) selection.value = preferredId;
-  }
-  filterTemplates(initialTemplate.id);
+  const selection = resumeElement("fieldset");
+  selection.className = "resume-template-picker";
+  selection.append(resumeElement("legend", "選擇模板"));
+  const cards = resumeElement("div");
+  cards.className = "resume-template-grid";
+  selection.append(cards);
+  let selectedTemplate;
   const title = resumeTitleInput(isSample ? item.title : "我的" + type);
-  function templateForDocument() {
-    const template = selectedTemplate();
-    return { ...template,
+  function templateForDocument(template = selectedTemplate) {
+    const style = template.id === initialTemplate.id ? item?.style ?? template.style : template.style;
+    const { generationBase, ...format } = resumeTemplateDesigns[style];
+    return { ...template, style, format, generationBase,
       labels: choices.sectionLabels ?? template.labels,
       category: template.id === initialTemplate.id ? item?.category ?? template.category : template.category,
-      style: template.id === initialTemplate.id ? item?.style ?? template.style : template.style,
     };
   }
   const account = resumeOwner;
   const imported = [...resumeSeed, ...(isSample ? [{ label: "範例參考", text: item.text }] : [])];
+  const source = imported.map(section => section.text).join("\n");
   const form = resumeForm(async () => {
     const name = title.value.trim();
     if (!name) throw new Error("請輸入文件名稱。");
-    const record = await resumeApi.generate(account, templateForDocument(), name, purpose, imported);
+    const template = templateForDocument();
+    let record;
+    try {
+      record = await resumeApi.generate(account, template, name, purpose, imported);
+    } catch (error) {
+      recordGeneratedUsage(account, template, source, null);
+      throw error;
+    }
+    const draft = record.sections.map(section => section.text).join("\n");
+    recordGeneratedUsage(account, template, source, draft);
     resumeSeed = [];
     setResumeView("history", true);
     refreshResumeHistory().catch(() => resumeMessage("已建立草稿，重新開啟頁面即可更新清單。"));
@@ -586,19 +602,53 @@ function confirmResumeTemplate(item, choices = {}) {
   });
   const summary = resumeElement("p");
   const sections = resumeElement("p");
+  const estimate = resumeElement("p");
   const favorite = resumeButton("收藏模板", () => {
-    toggleResumeFavorite(selectedTemplate());
+    toggleResumeFavorite(selectedTemplate);
     updateTemplateDetails();
   });
   function updateTemplateDetails() {
     const template = templateForDocument();
     summary.textContent = [template.title, template.style, template.category].join(" · ");
+    estimate.textContent = "本次生成預估 " + accountNumber.format(estimateGeneration(template, source)) + " Tokens";
     sections.textContent = "文件段落：" + resumeDraftSections(template, imported).map(section => section.label).join("、");
     const saved = localTemplateFavorites().has(template.id);
     favorite.textContent = saved ? "取消收藏模板" : "收藏模板";
     favorite.setAttribute("aria-pressed", String(saved));
   }
-  selection.onchange = updateTemplateDetails;
+  function filterTemplates(preferredId) {
+    const matching = resumeTemplates.filter(template => template.type === type);
+    selectedTemplate = matching.find(template => template.id === preferredId) ?? matching[0];
+    cards.replaceChildren(...matching.map(template => {
+      const styled = templateForDocument(template);
+      const format = resumeFormatting(styled);
+      const radio = resumeElement("input");
+      radio.type = "radio";
+      radio.name = "resume-template";
+      radio.value = template.id;
+      radio.checked = template === selectedTemplate;
+      radio.setAttribute("aria-label", template.title);
+      radio.onchange = () => {
+        selectedTemplate = template;
+        updateTemplateDetails();
+      };
+      const face = resumeElement("span");
+      face.className = "resume-template-face";
+      const preview = resumeElement("span");
+      preview.className = "resume-template-thumbnail";
+      preview.dataset.layout = format.layout;
+      preview.setAttribute("aria-hidden", "true");
+      preview.style.setProperty("--template-accent", format.accent);
+      const paper = resumeElement("span");
+      paper.append(resumeElement("strong", template.type), resumeElement("i"), resumeElement("i"), resumeElement("i"));
+      preview.append(paper);
+      face.append(preview, resumeElement("strong", template.title), resumeElement("small", resumeLayouts[format.layout]));
+      const card = resumeElement("label");
+      card.append(radio, face);
+      return card;
+    }));
+  }
+  filterTemplates(initialTemplate.id);
   const purposeChoices = resumeChoices("用途", ["求職", "升學"], purpose, value => {
     purpose = value;
     updateTemplateDetails();
@@ -618,8 +668,8 @@ function confirmResumeTemplate(item, choices = {}) {
   if (choices.sectionLabels) choicesRow.textContent = purpose + " · " + type;
   else choicesRow.append(purposeChoices, typeChoices);
   updateTemplateDetails();
-  form.prepend(resumeField("選擇模板", selection), favorite, summary,
-    ...(isSample ? [resumeElement("blockquote", item.text)] : []), sections, choicesRow, resumeField("文件名稱", title));
+  form.prepend(selection, favorite, summary,
+    ...(isSample ? [resumeElement("blockquote", item.text)] : []), sections, estimate, choicesRow, resumeField("文件名稱", title));
   form.append(resumeGroup(resumeSubmit("確認模板並生成草稿")));
   resumeModal(isSample ? item.title : "確認模板", form, 4);
 }

@@ -165,3 +165,26 @@
 .resume-portfolio label small { margin-inline-start: 8px; color: var(--muted); font-weight: 400; }
 .resume-portfolio textarea { grid-column: 1 / -1; grid-row: 2; }
 .resume-portfolio-toggle { grid-column: 2; grid-row: 1; padding: 6px 10px; }
+
+.resume-template-picker { min-width: 0; margin: 0; padding: 0; border: 0; }
+.resume-template-picker legend { margin-bottom: 8px; padding: 0; font-weight: 650; }
+.resume-template-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr)); gap: 10px; }
+#resume-dialog .resume-template-grid label { position: relative; display: block; cursor: pointer; }
+.resume-template-grid input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.resume-template-face {
+  display: grid; gap: 5px; padding: 8px;
+  border: 2px solid var(--border); border-radius: 12px;
+  background: white; overflow-wrap: anywhere;
+}
+.resume-template-face > small { color: var(--muted); }
+.resume-template-grid label:hover .resume-template-face,
+.resume-template-grid input:checked + .resume-template-face { border-color: var(--accent); background: var(--accent-soft); }
+.resume-template-grid input:focus-visible + .resume-template-face { outline: 3px solid var(--accent); outline-offset: 2px; }
+.resume-template-thumbnail { display: grid; justify-items: center; align-items: end; height: 84px; background: var(--sidebar); border-radius: 7px; overflow: hidden; }
+.resume-template-thumbnail > span { display: block; width: 76%; height: 70px; padding: 6px 8px; border-top: 4px solid var(--template-accent); border-radius: 4px; background: white; }
+.resume-template-thumbnail strong { display: block; font-size: .75rem; color: var(--template-accent); }
+.resume-template-thumbnail i { display: block; height: 3px; margin-top: 5px; border-radius: 2px; background: var(--border); }
+.resume-template-thumbnail i:last-child { width: 65%; }
+.resume-template-thumbnail[data-layout="centered"] strong { text-align: center; font-family: serif; }
+.resume-template-thumbnail[data-layout="compact"] strong { border-bottom: 1px solid var(--template-accent); }
+.resume-template-thumbnail[data-layout="compact"] i { margin-top: 4px; }
