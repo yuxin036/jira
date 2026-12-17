@@ -164,11 +164,11 @@
       </div>
       <section hidden id="profile" class="inner account-page" aria-labelledby="profile-title">
         <header class="account-page-head">
-          <div><h1 id="profile-title" tabindex="-1">個人帳戶</h1><p>管理個人資料與隱私設定。</p></div>
+          <div><h1 id="profile-title" tabindex="-1">個人帳戶 <small class="note" aria-hidden="true">[N05]</small></h1><p>管理個人資料與隱私設定。</p></div>
         </header>
         <form id="profile-form" class="profile-form">
           <section class="account-card" aria-labelledby="profile-basics">
-            <div class="profile-card-head"><span class="profile-avatar" aria-hidden="true"></span><div><h2 id="profile-basics">基本資料</h2><p>更新你的帳戶顯示資料。</p></div></div>
+            <div class="profile-card-head"><span class="profile-avatar" aria-hidden="true"></span><div><h2 id="profile-basics">基本資料 <small class="note" aria-hidden="true">[N05-1]</small></h2><p>更新你的帳戶顯示資料。</p></div></div>
             <div class="profile-fields">
               <div><label for="profile-name">姓名</label><input id="profile-name" name="displayName" maxlength="60" required></div>
               <div><label for="profile-email">登入電子郵件</label><input id="profile-email" name="loginEmail" type="email" readonly></div>
@@ -177,7 +177,7 @@
             </div>
           </section>
           <section class="account-card" aria-labelledby="profile-privacy">
-            <h2 id="profile-privacy">隱私設定</h2>
+            <h2 id="profile-privacy">隱私設定 <small class="note" aria-hidden="true">[N05-2]</small></h2>
             <div class="profile-setting">
               <input type="checkbox" id="profile-store-details" name="storeDetails" aria-describedby="profile-details-help">
               <div><label for="profile-store-details">儲存選填個人資料</label><p id="profile-details-help">允許在此瀏覽器保留電話及學校／系所。關閉並儲存時會清除這兩個欄位。</p></div>
@@ -188,14 +188,14 @@
             </div>
           </section>
           <div class="profile-actions">
-            <button class="primary" type="submit">儲存變更</button>
-            <button class="secondary" type="button" data-profile-reset>取消修改</button>
+            <button class="primary" type="submit">儲存變更 <small class="note" aria-hidden="true">[N05-3]</small></button>
+            <button class="secondary" type="button" data-profile-reset>取消修改 <small class="note" aria-hidden="true">[N05-3]</small></button>
             <p id="profile-status" role="status"></p>
           </div>
         </form>
         <section id="usage" class="account-page" aria-labelledby="usage-title">
           <header class="account-page-head">
-            <div><h2 id="usage-title" tabindex="-1">AI Token 使用概況</h2><p>檢視文件生成的預估與模擬實際 Token 用量。</p></div>
+            <div><h2 id="usage-title" tabindex="-1">AI Token 使用概況 <small class="note" aria-hidden="true">[N05-4]</small></h2><p>檢視文件生成的預估與模擬實際 Token 用量。</p></div>
           </header>
           <section class="account-card usage-quota-summary" aria-label="本月 Token 額度">
             <p>已使用 <span data-use="used"></span> / <span data-use="quota"></span></p>
@@ -203,7 +203,7 @@
             <p>雛型用量・<span data-usage-reset></span>重設</p>
           </section>
           <section class="account-card usage-filters" aria-label="生成用量篩選">
-            <strong>統計篩選</strong>
+            <strong>統計篩選 <small class="note" aria-hidden="true">[N05-5]</small></strong>
             <label for="usage-range">日期範圍</label>
             <select id="usage-range"><option value="1">今天</option><option value="7">最近7天</option><option value="30" selected>最近30天</option><option value="90">最近90天</option><option value="custom">自訂區間</option></select>
             <label for="usage-type">文件類型</label>
@@ -247,7 +247,7 @@
             <p id="generation-trend-empty" hidden>此篩選範圍內尚無成功生成紀錄。</p>
           </section>
           <section class="account-card" aria-labelledby="usage-generation-title">
-            <h3 id="usage-generation-title">生成用量明細</h3>
+            <h3 id="usage-generation-title">生成用量明細 <small class="note" aria-hidden="true">[N05-6]</small></h3>
             <p id="usage-generation-summary" role="status"></p>
             <div class="usage-table-wrap">
               <table class="usage-table">
